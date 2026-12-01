@@ -1,10 +1,13 @@
-import type { PlayerView } from '../../player-view'
-import { nextActivePressureTargetValue } from '../next-active-pressure'
+import type { PlayerSideView, PlayerView } from '../../player-view'
+import { getAttackEnergyCost, selectEnergyPayment } from '../../energy'
+import { getSupportsAfterNextActive, nextActivePressureTargetValue } from '../next-active-pressure'
 import type {
   CardEffect,
   ChooseOneEffect,
+  CookieCard,
   GameCard,
   PendingEffectOrderItem,
+  SupportCard,
 } from '../../types'
 import type { AiLevel } from '../types'
 import { extractCardCapabilities } from './capability-extractor'
@@ -17,6 +20,7 @@ import {
   type TacticalPlan,
 } from './tactical-plans'
 import { hasLv5OpponentAttackThreat } from './defensive-reserve'
+import { chooseSupportCostIds } from './support-cost-economy'
 
 /**
  * G5 的選擇種類。這些字串只描述規則層已開啟的決策窗口，不能作為卡牌／牌組
@@ -153,6 +157,64 @@ const isOpponentBattleCookie = (
 ): boolean => view.opponent.battleArea.some(
   (cookie) => cookie.card.instanceId === instanceId,
 )
+
+const levelsUntilBreakDefeat = (side: PlayerSideView): number =>
+  10 - side.breakArea.reduce((total, card) => total + card.level, 0)
+
+const breakDefeatTargets = (side: PlayerSideView): ReadonlySet<string> => {
+  const levelsNeeded = levelsUntilBreakDefeat(side)
+  return new Set(side.battleArea.filter(cookie => (cookie.printedLevel ?? cookie.card.level) >= levelsNeeded)
+    .map(cookie => cookie.card.instanceId))
+}
+
+const projectedDamageKnockouts = (side: PlayerSideView, damageByTarget: ReadonlyMap<string, number>) => {
+  const knockouts = new Map<string, { level: number; allHpVisible: boolean }>()
+  for (const cookie of side.battleArea) {
+    const id = cookie.card.instanceId
+    if (cookie.hpCount === 0 || (damageByTarget.get(id) ?? 0) < cookie.hpCount) continue
+    const revealedHp = cookie.faceUpHpCards ?? []
+    // A visible FLIP can interrupt the damage sequence before the Cookie enters Break.
+    if (revealedHp.some(({ card }) => card.flip && (card.flip.effects.length > 0 || (card.flip.attachedHpBonus ?? 0) > 0))) continue
+    knockouts.set(id, { level: cookie.printedLevel ?? cookie.card.level, allHpVisible: revealedHp.length === cookie.hpCount })
+  }
+  return knockouts
+}
+
+const damageBreakPriorities = (side: PlayerSideView, damageByTarget: ReadonlyMap<string, number>): ReadonlyMap<string, number> => {
+  const levelsNeeded = levelsUntilBreakDefeat(side)
+  return new Map([...projectedDamageKnockouts(side, damageByTarget)]
+    .filter(([, knockout]) => knockout.level >= levelsNeeded)
+    .map(([id, knockout]) => [id, knockout.allHpVisible ? 2 : 1]))
+}
+
+const selectCombinedDamageFinish = (
+  side: PlayerSideView,
+  damageByTarget: ReadonlyMap<string, number>,
+  selected: string[],
+  alternates: readonly string[],
+): string[] => {
+  if (alternates.length === 0) return selected
+  const knockouts = projectedDamageKnockouts(side, damageByTarget)
+  const levelFor = (id: string): number => knockouts.get(id)?.level ?? 0
+  const levelsNeeded = levelsUntilBreakDefeat(side)
+  let projectedLevels = selected.reduce((sum, id) => sum + levelFor(id), 0)
+  if (projectedLevels >= levelsNeeded) return selected
+
+  // The largest remaining upgrade first reaches the threshold with the fewest replacements.
+  const outgoing = [...selected].reverse().sort((left, right) => levelFor(left) - levelFor(right))
+  const incoming = [...alternates].sort((left, right) => levelFor(right) - levelFor(left))
+  const replacements = new Map<string, string>()
+  for (const [index, remove] of outgoing.entries()) {
+    const add = incoming[index]
+    if (!add) break
+    const gain = levelFor(add) - levelFor(remove)
+    if (gain <= 0) break
+    replacements.set(remove, add)
+    projectedLevels += gain
+    if (projectedLevels >= levelsNeeded) return selected.map(id => replacements.get(id) ?? id)
+  }
+  return selected
+}
 
 const effectScore = (effect: CardEffect): number => {
   // 可選數量以結構化張數區分收益，避免 0 張模式與完整效果同分。
@@ -301,7 +363,7 @@ export const createPendingSelectionStrategy = (
     return deriveTacticalPlan(context, view, source?.id)
   }
   const retention = (instanceId: string): number =>
-    cardRetentionValue(cardsByInstanceId.get(instanceId), context, view)
+    cardRetentionValue(cardsByInstanceId.get(instanceId), context, view) + (level === 5 ? (cardsByInstanceId.get(instanceId)?.type === 'trap' ? 18 : cardsByInstanceId.get(instanceId)?.type === 'item' ? 8 : 0) : 0)
   const revealedRetention = (card: GameCard): number =>
     cardRetentionValue(card, context, view)
   // Reapplying active can unlock an Activate or attack Then even when the
@@ -389,6 +451,7 @@ export const createPendingSelectionStrategy = (
   return {
     enabled,
     orderCostIds: (candidateIds, count) =>
+      (level === 5 ? chooseSupportCostIds(view, candidateIds, count, retention) : null) ??
       stableByRetention(candidateIds, 1).slice(0, count),
     orderPaymentIds: (candidateIds) => [...candidateIds].sort((left, right) => {
       const leftSupport = view.self.supportArea.find(
@@ -408,12 +471,22 @@ export const createPendingSelectionStrategy = (
       return retention(left) - retention(right) || left.localeCompare(right)
     }),
     selectEffectTargetIds: (effect, candidateIds, max, damageByTarget) => {
+      let candidates = candidateIds
+      if (level === 5 && effect.kind === 'battle-to-break' && effect.target.max === 1 && max === 1) {
+        // The caller supplies legal targets. Direct moves use the printed level in Break.
+        const opponentDefeatTargets = breakDefeatTargets(view.opponent)
+        const winningTarget = candidates.find(id => opponentDefeatTargets.has(id))
+        if (winningTarget) return [winningTarget]
+        const selfDefeatTargets = breakDefeatTargets(view.self)
+        const safeTargets = candidates.filter(id => !selfDefeatTargets.has(id))
+        if (safeTargets.length >= effect.target.min) candidates = safeTargets
+      }
       const usefulIds = effect.kind === 'set-cookie-active' &&
         effect.target.side === 'self' && effect.target.min === 0
-        ? candidateIds.filter(id => publicBattleCookie(view, id)?.rested ||
+        ? candidates.filter(id => publicBattleCookie(view, id)?.rested ||
           reactivationPayoffIds.has(id))
         : effect.kind === 'prevent-cookie-active-next-phase' && effect.target.min === 0
-          ? candidateIds.filter((id) => {
+          ? candidates.filter((id) => {
               const cookie = publicBattleCookie(view, id)
               if (!cookie) return false
               const targetSide = isOpponentBattleCookie(view, id) ? view.opponent : view.self
@@ -427,9 +500,13 @@ export const createPendingSelectionStrategy = (
               // discard a legal opponent target whose value comes from an activated skill.
               return pressure.value > 0 || effect.target.side === 'opponent'
             })
-          : candidateIds
+          : candidates
+      const finishPriority = level === 5 && effect.kind === 'damage' && effect.target.max === 1 && max === 1 && damageByTarget
+        ? damageBreakPriorities(view.opponent, damageByTarget)
+        : undefined
       const ordered = [...usefulIds]
         .sort((left, right) =>
+          (finishPriority?.get(right) ?? 0) - (finishPriority?.get(left) ?? 0) ||
           targetScore(effect, right, damageByTarget) - targetScore(effect, left, damageByTarget) ||
           left.localeCompare(right),
         )
@@ -438,7 +515,11 @@ export const createPendingSelectionStrategy = (
         return [false, true].flatMap((opponent) => ordered.filter((id) =>
           isOpponentBattleCookie(view, id) === opponent).slice(0, perPlayer))
       }
-      return ordered.slice(0, max)
+      const selected = ordered.slice(0, max)
+      const combinedDamage = level === 5 && effect.kind === 'damage' && effect.target.side === 'opponent' && max > 1 && damageByTarget
+      return combinedDamage
+        ? selectCombinedDamageFinish(view.opponent, combinedDamage, selected, ordered.slice(max))
+        : selected
     },
     selectRevealedCardIds: (revealedCards, candidateIds, max) => {
       const revealedById = new Map(revealedCards.map((card) => [card.instanceId, card]))
@@ -469,8 +550,45 @@ export const createPendingSelectionStrategy = (
         return typeDelta || left.id.localeCompare(right.id)
       })
       .map((item) => item.id),
-    chooseReplacementId: (candidateIds) =>
-      stableByRetention(candidateIds, -1)[0],
+    chooseReplacementId: (candidateIds) => {
+      const ranked = stableByRetention(candidateIds, -1)
+      const original = cardsByInstanceId.get(ranked[0])
+      if (level !== 5 || original?.type !== 'cookie') {
+        return ranked[0]
+      }
+      const upgradeSameStat = chooseStrictKoSameStatReplacement(
+        view,
+        cardsByInstanceId,
+        ranked,
+        original,
+      )
+      if (view.activePlayerId === view.viewerId || view.self.battleArea.length !== 1) {
+        return upgradeSameStat ?? ranked[0]
+      }
+      const breakLevel = view.self.breakArea.reduce((sum, card) => sum + card.level, 0)
+      if (breakLevel + original.level < 10) return upgradeSameStat ?? ranked[0]
+
+      const ownCards = [...view.hand, ...view.self.battleArea.map(cookie => cookie.card),
+        ...view.self.supportArea.map(support => support.card), ...view.self.breakArea,
+        ...view.self.discardPile]
+      const colored = ownCards.filter(card => (card.cardColor ?? card.energyColor) !== undefined)
+      const greenCount = colored.filter(card => (card.cardColor ?? card.energyColor) === 'green').length
+      if (colored.length < 3 || greenCount / colored.length < 0.6) {
+        return upgradeSameStat ?? ranked[0]
+      }
+
+      const survivor = view.self.battleArea[0]
+      // This is a public printed-pressure heuristic, not a damage guarantee.
+      // A vulnerable survivor still needs a replacement with enough HP.
+      const visiblyVulnerable = view.opponent.battleArea.some(cookie =>
+        !cookie.rested && !cookie.card.nonAttackable && cookie.card.attack >= survivor.hpCount)
+      return ranked.find(id => {
+        const card = cardsByInstanceId.get(id)
+        return card?.type === 'cookie' && breakLevel + card.level < 10 &&
+          card.level * original.hp <= original.level * card.hp &&
+          (!visiblyVulnerable || card.hp >= original.hp)
+      }) ?? upgradeSameStat ?? ranked[0]
+    },
     chooseRefreshId: (candidateIds) => {
       const breakLevel = view.self.breakArea.reduce((sum, card) => sum + card.level, 0)
       const survivingIds = candidateIds.filter((id) => {
@@ -515,6 +633,120 @@ export const createPendingSelectionStrategy = (
       }
     },
   }
+}
+
+const evaluateReplacementJointKo = (
+  view: PlayerView,
+  candidate: CookieCard,
+): { knockouts: number; breakKOd: number; damage: number } => {
+  const readyAllies: CookieCard[] = [
+    ...view.self.battleArea
+      .filter((cookie) =>
+        !cookie.card.nonAttackable &&
+        cookie.card.attack > 0 &&
+        !cookie.card.skill?.cannotAttackCondition &&
+        (!cookie.rested ||
+          (!cookie.nextActivePhasePrevented &&
+            !cookie.activePhasePreventedBySkill &&
+            cookie.nextActivePhaseDiscardToActivate === undefined)),
+      )
+      .map((cookie) => cookie.card),
+    ...(!candidate.nonAttackable && candidate.attack > 0 && !candidate.skill?.cannotAttackCondition
+      ? [candidate]
+      : []),
+  ]
+  const targets = view.opponent.battleArea
+  if (readyAllies.length === 0 || targets.length === 0) {
+    return { knockouts: 0, breakKOd: 0, damage: 0 }
+  }
+  const initialSupports = getSupportsAfterNextActive(view.self)
+  const initialHps = targets.map((target) => target.hpCount)
+  let best = { knockouts: 0, breakKOd: 0, damage: 0 }
+
+  const visit = (
+    attackerIndex: number,
+    supports: SupportCard[],
+    hps: number[],
+    ko: number,
+    brk: number,
+    dmg: number,
+  ) => {
+    if (
+      ko > best.knockouts ||
+      (ko === best.knockouts && brk > best.breakKOd) ||
+      (ko === best.knockouts && brk === best.breakKOd && dmg > best.damage)
+    ) {
+      best = { knockouts: ko, breakKOd: brk, damage: dmg }
+    }
+    if (attackerIndex >= readyAllies.length) return
+    const attacker = readyAllies[attackerIndex]!
+    visit(attackerIndex + 1, supports, hps, ko, brk, dmg)
+
+    const paymentIds = selectEnergyPayment(getAttackEnergyCost(attacker), supports)
+    if (!paymentIds) return
+    const paidSet = new Set(paymentIds)
+    const nextSupports = supports.map((support) =>
+      paidSet.has(support.card.instanceId) ? { ...support, rested: true } : support,
+    )
+    for (let targetIndex = 0; targetIndex < targets.length; targetIndex += 1) {
+      const remainingHp = hps[targetIndex]!
+      if (remainingHp <= 0) continue
+      const dealt = Math.min(remainingHp, attacker.attack)
+      const nextHps = [...hps]
+      nextHps[targetIndex] = remainingHp - dealt
+      const isKo = nextHps[targetIndex]! <= 0 ? 1 : 0
+      const targetLevel = targets[targetIndex]!.printedLevel ?? targets[targetIndex]!.card.level
+      visit(
+        attackerIndex + 1,
+        nextSupports,
+        nextHps,
+        ko + isKo,
+        brk + (isKo ? targetLevel : 0),
+        dmg + dealt,
+      )
+    }
+  }
+
+  visit(0, initialSupports, initialHps, 0, 0, 0)
+  return best
+}
+
+const chooseStrictKoSameStatReplacement = (
+  view: PlayerView,
+  cardsByInstanceId: ReadonlyMap<string, GameCard>,
+  ranked: readonly string[],
+  original: CookieCard,
+): string | undefined => {
+  const sameStatAlts = ranked
+    .map((id) => ({ id, card: cardsByInstanceId.get(id) }))
+    .filter((entry): entry is { id: string; card: CookieCard } =>
+      entry.card !== undefined &&
+      entry.card.type === 'cookie' &&
+      entry.card.id !== original.id &&
+      entry.card.level === original.level &&
+      entry.card.hp === original.hp &&
+      entry.card.attack > original.attack,
+    )
+  if (sameStatAlts.length === 0) return undefined
+  const baseEval = evaluateReplacementJointKo(view, original)
+  let bestId: string | undefined
+  let bestEval = baseEval
+  for (const alt of sameStatAlts) {
+    const altEval = evaluateReplacementJointKo(view, alt.card)
+    if (altEval.knockouts <= baseEval.knockouts) continue
+    if (
+      !bestId ||
+      altEval.knockouts > bestEval.knockouts ||
+      (altEval.knockouts === bestEval.knockouts && altEval.breakKOd > bestEval.breakKOd) ||
+      (altEval.knockouts === bestEval.knockouts &&
+        altEval.breakKOd === bestEval.breakKOd &&
+        altEval.damage > bestEval.damage)
+    ) {
+      bestId = alt.id
+      bestEval = altEval
+    }
+  }
+  return bestId
 }
 
 const effectOrderPriority = (kind: PendingEffectOrderItem['kind']): number => {
