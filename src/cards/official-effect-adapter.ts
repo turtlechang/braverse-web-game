@@ -138,6 +138,11 @@ const parseTarget = (text: string): EffectTargetSelector | null => {
 }
 
 const parseCondition = (text: string): EffectCondition | undefined => {
+  // This event includes hand/battle-to-Break placement; it is neither a
+  // present Break-area count nor a Cookie-fainted-only condition.
+  if (/(?:during\s+this\s+turn,\s*)if\s+an?\s+【Arena】\s+Cookie\s+has\s+been\s+placed\s+in\s+your\s+break\s+area\b/i.test(text)) {
+    return { kind: 'arena-cookie-placed-in-break-this-turn' }
+  }
   const breakLevelMatch = text.match(/break area is LV\.(\d+) or higher/i)
     ?? text.match(/\byour break area is LV\.(\d+) or above/i)
   if (breakLevelMatch) {
@@ -150,7 +155,7 @@ const parseCondition = (text: string): EffectCondition | undefined => {
   // 官方文字用詞順序不一致：「contains N or more cards」與「contains N cards or more」都有。
   const supportCountMatch = text.match(
     /support area contains?\s+(\d+)\s+(?:cards?\s+or\s+more|or\s+more\s+cards?)/i,
-  )
+  ) ?? text.match(/\bif there are\s+(\d+)\s+cards?\s+or\s+more\s+in your support area\b/i)
   if (supportCountMatch) {
     return {
       kind: 'support-count-at-least',
@@ -427,6 +432,12 @@ const parseBreakToTrash = (stripped: string): ParsedBreakToTrash | null => {
 }
 
 const exactStarterEffects: Partial<Record<string, CardEffect[] | ((card: OfficialCardRecord) => CardEffect[])>> = {
+    // BS7-092: the printed faint damage requires seven Arena cards in the owner's trash.
+    'BS7-092': [{
+      kind: 'damage', amount: 1,
+      target: { side: 'opponent', min: 0, max: 1 },
+      condition: { kind: 'trash-keyword-count-at-least', keyword: 'arena', count: 7 },
+    }],
     // ST10-014 Lunar Compendium: pay P and the printed purple LV1 battle Cookie
     // cost before selecting an optional opposing Cookie for one effect damage.
     'ST10-014': [{
@@ -1387,9 +1398,8 @@ const exactStarterEffects: Partial<Record<string, CardEffect[] | ((card: Officia
     ],
     'BS3-026': [
       {
-        kind: 'view-hp',
+        kind: 'reorder-hp',
         target: { side: 'self', min: 0, max: 1 },
-        optional: true,
       },
     ],
     'BS3-030': [
@@ -2532,6 +2542,14 @@ const exactStarterEffects: Partial<Record<string, CardEffect[] | ((card: Officia
         amount: 1,
         exactLevel: 3,
         energyColor: 'yellow',
+      },
+    ],
+    'BS4-041': [
+      {
+        kind: 'gain-hp',
+        amount: 1,
+        perBreakCard: { exactLevel: 3, energyColor: 'yellow' },
+        target: { side: 'self', min: 0, max: 1 },
       },
     ],
     'BS4-062': [
@@ -14882,7 +14900,7 @@ export const convertOfficialCookieSkill = (
     // only its HP-gain effect is skipped. BS8-002 has the opposite ruling.
     // BS11-089 likewise always permits the On Play cost; its Refresh-gated
     // HP gain is checked after the automatic mill cost and any Refresh.
-    ...(cardKey === 'BS8-003' || cardKey === 'BS11-089' || cardKey === 'BS12-073' || cardKey === 'BS12-075' || cardKey === 'ST10-005'
+    ...(cardKey === 'BS8-003' || cardKey === 'BS11-089' || cardKey === 'BS12-073' || cardKey === 'BS12-075' || cardKey === 'ST10-005' || cardKey === 'P-177'
       ? { effectConditionsAtResolution: true }
       : {}),
     // ST8-012's Item condition gates only its damage clause. The printed Then

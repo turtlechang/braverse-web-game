@@ -17,6 +17,10 @@ const self = (max = 1) => ({ side: 'self' as const, min: 0, max })
 export const P_FLAVOR_ONLY_SKILL_CARD_NUMBERS = new Set(['P-041'])
 
 export const P_EXACT_EFFECTS: Partial<Record<string, CardEffect[]>> = {
+  'P-167': [{ kind: 'support-to-battle', amount: 1, energyColor: 'green' }],
+  'P-168': [{ kind: 'gain-hp', amount: 1, target: { side: 'self', min: 1, max: 1, sourceOnly: true } }],
+  'P-177': [{ kind: 'support-to-trash', side: 'opponent', amount: 1, optional: true, restedOnly: true,
+    condition: { kind: 'opponent-support-count-at-least', count: 7 } }],
   'P-041': [],
   'P-042': [{
     kind: 'set-cookie-active',
@@ -235,7 +239,7 @@ export const P_EXACT_EFFECTS: Partial<Record<string, CardEffect[]>> = {
   }],
   'P-104': [{
     kind: 'battle-to-support',
-    target: { side: 'self', min: 0, max: 1, maxLevel: 2, excludeSource: true },
+    target: { side: 'self', min: 0, max: 1, maxLevel: 2, excludeSource: true, excludeCardId: 'P-104' },
     rested: true,
   }],
   'P-105': [{
@@ -375,6 +379,11 @@ export const P_EXACT_EFFECTS: Partial<Record<string, CardEffect[]>> = {
 }
 
 export const P_EXACT_ATTACK_EFFECTS: Partial<Record<string, CardEffect[]>> = {
+  'P-165': [{ kind: 'damage', amount: 1,
+    target: { side: 'opponent', min: 1, max: 1, attackTargetOnly: true },
+    condition: { kind: 'arena-cookie-placed-in-break-this-turn' } }],
+  'P-167': [{ kind: 'draw-up-to', max: 1, condition: { kind: 'cookie-played-from-support-this-turn' } }],
+  'P-177': [{ kind: 'support-to-hand', amount: 1, optional: true }],
   'P-041': [{
     kind: 'modify-attack', amount: 1, duration: 'this-turn',
     target: { side: 'self', min: 1, max: 1, sourceOnly: true },
@@ -511,6 +520,7 @@ export const P_EXACT_FLIP_EFFECTS: Partial<
 }
 
 export const P_EXACT_SKILL_COSTS: Partial<Record<string, AbilityCost>> = {
+  'P-177': { energy: {}, discardHand: 1 },
   'P-012': { energy: { green: 3 } },
   'P-084': { energy: { green: 1 } },
   // P-045 的「<Place 1 card from your hand at the bottom of your deck.>」
@@ -544,7 +554,8 @@ export const P_EXACT_SKILL_COSTS: Partial<Record<string, AbilityCost>> = {
   'P-131': { energy: {}, discardHand: 0 },
   'P-132': { energy: { green: 3 } },
   'P-133': { energy: {}, discardHand: 0 },
-  'P-135': { energy: {}, hpToTrash: { amount: 2, sourceOnly: true } },
+  // Official P-135 image: free Once Per Turn self-mill; no printed HP payment.
+  'P-135': { energy: {}, discardHand: 0 },
   'P-140': { energy: {}, discardHand: 1 },
   'P-141': { energy: {}, supportToHand: 1 },
   'P-143': { energy: { blue: 1 } },
@@ -579,6 +590,9 @@ export const P_EXACT_SPECIAL_PLAY_COSTS: Partial<Record<string, AbilityCost>> = 
 }
 
 export const P_EXACT_SKILL_TRIGGERS: Partial<Record<string, 'activate' | 'on-play' | 'passive'>> = {
+  'P-167': 'on-play',
+  'P-168': 'on-play',
+  'P-177': 'on-play',
   'P-041': 'on-play',
   'P-042': 'activate',
   'P-050': 'activate',
@@ -646,7 +660,7 @@ export const P_SOURCE_ENERGY: Partial<Record<string, EnergyCost>> = {
 }
 
 export const P_FROM_TRASH = new Set(['P-069', 'P-146'])
-export const P_FROM_SUPPORT = new Set(['P-104', 'P-114'])
+export const P_FROM_SUPPORT = new Set(['P-104', 'P-114', 'P-168', 'P-177'])
 
 export const P_ARENA_CARDS = new Set([
   'P-103', 'P-104', 'P-105', 'P-106', 'P-107', 'P-108', 'P-109', 'P-110',
