@@ -1,0 +1,6184 @@
+[
+  {
+    "policySha256": "38f6a12ce820a4d7024ef67ae459977eda59d2e4d4a05770519b89e96c7d5dd7",
+    "color": "black",
+    "seed": 206043600,
+    "checkpoints": [
+      {
+        "stepCount": 163,
+        "index": 163,
+        "actor": "player-two",
+        "memory": {
+          "observerId": "player-two",
+          "knowledgeState": {
+            "observerId": "player-two",
+            "deckSequenceVersion": {
+              "player-one": 0,
+              "player-two": 0
+            },
+            "facts": [
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-115",
+                "instanceId": "player-one-BS11-115-3",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-096",
+                "instanceId": "player-one-BS12-096-1",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-096",
+                "instanceId": "player-one-BS12-096-2",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-096",
+                "instanceId": "player-one-BS12-096-3",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-098",
+                "instanceId": "player-one-BS12-098-1",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-098",
+                "instanceId": "player-one-BS12-098-3",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-095",
+                "instanceId": "player-one-BS11-095-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-096",
+                "instanceId": "player-one-BS11-096-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-106",
+                "instanceId": "player-one-BS11-106-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-106",
+                "instanceId": "player-one-BS11-106-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-108",
+                "instanceId": "player-one-BS11-108-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-110",
+                "instanceId": "player-one-BS11-110-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-110",
+                "instanceId": "player-one-BS11-110-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-113",
+                "instanceId": "player-one-BS11-113-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-113",
+                "instanceId": "player-one-BS11-113-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-113",
+                "instanceId": "player-one-BS11-113-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-115",
+                "instanceId": "player-one-BS11-115-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-115",
+                "instanceId": "player-one-BS11-115-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-096",
+                "instanceId": "player-one-BS12-096-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-098",
+                "instanceId": "player-one-BS12-098-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-098",
+                "instanceId": "player-one-BS12-098-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-099",
+                "instanceId": "player-one-BS12-099-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-105",
+                "instanceId": "player-one-BS12-105-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-105",
+                "instanceId": "player-one-BS12-105-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-107",
+                "instanceId": "player-one-BS12-107-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-107",
+                "instanceId": "player-one-BS12-107-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-108",
+                "instanceId": "player-one-BS12-108-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-108",
+                "instanceId": "player-one-BS12-108-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-108",
+                "instanceId": "player-one-BS12-108-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-109",
+                "instanceId": "player-one-BS12-109-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-112",
+                "instanceId": "player-one-BS12-112-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-112",
+                "instanceId": "player-one-BS12-112-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS12-112",
+                "instanceId": "player-one-BS12-112-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-096",
+                "instanceId": "player-one-BS11-096-3",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-103",
+                "instanceId": "player-one-BS11-103-1",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-103",
+                "instanceId": "player-one-BS11-103-3",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-106",
+                "instanceId": "player-one-BS11-106-4",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-110",
+                "instanceId": "player-one-BS11-110-1",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS11-110",
+                "instanceId": "player-one-BS11-110-4",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-056",
+                "instanceId": "player-two-BS2-056-2",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS3-107",
+                "instanceId": "player-two-BS3-107-1",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-089",
+                "instanceId": "player-two-BS11-089-2",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-089",
+                "instanceId": "player-two-BS11-089-3",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS3-107",
+                "instanceId": "player-two-BS3-107-2",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS4-102",
+                "instanceId": "player-two-BS4-102-2",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-113",
+                "instanceId": "player-two-BS10-113-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-115",
+                "instanceId": "player-two-BS10-115-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-115",
+                "instanceId": "player-two-BS10-115-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-122",
+                "instanceId": "player-two-BS10-122-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-076",
+                "instanceId": "player-two-BS11-076-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-085",
+                "instanceId": "player-two-BS11-085-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-089",
+                "instanceId": "player-two-BS11-089-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-056",
+                "instanceId": "player-two-BS2-056-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-077",
+                "instanceId": "player-two-BS2-077-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-077",
+                "instanceId": "player-two-BS2-077-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-077",
+                "instanceId": "player-two-BS2-077-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-080",
+                "instanceId": "player-two-BS2-080-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS3-107",
+                "instanceId": "player-two-BS3-107-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS3-107",
+                "instanceId": "player-two-BS3-107-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS4-102",
+                "instanceId": "player-two-BS4-102-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS4-102",
+                "instanceId": "player-two-BS4-102-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-002",
+                "instanceId": "player-two-ST10-002-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-006",
+                "instanceId": "player-two-ST10-006-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-006",
+                "instanceId": "player-two-ST10-006-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-007",
+                "instanceId": "player-two-ST10-007-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-007",
+                "instanceId": "player-two-ST10-007-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-013",
+                "instanceId": "player-two-ST10-013-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-013",
+                "instanceId": "player-two-ST10-013-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-014",
+                "instanceId": "player-two-ST10-014-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-014",
+                "instanceId": "player-two-ST10-014-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-018",
+                "instanceId": "player-two-ST10-018-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST5-020",
+                "instanceId": "player-two-ST5-020-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST5-020",
+                "instanceId": "player-two-ST5-020-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST5-020",
+                "instanceId": "player-two-ST5-020-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-113",
+                "instanceId": "player-two-BS10-113-1",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-115",
+                "instanceId": "player-two-BS10-115-1",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-115",
+                "instanceId": "player-two-BS10-115-3",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-076",
+                "instanceId": "player-two-BS11-076-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-077",
+                "instanceId": "player-two-BS2-077-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-two"
+                }
+              }
+            ]
+          },
+          "decisionCount": 81,
+          "intentStreak": 1,
+          "comboTelemetry": {
+            "started": 0,
+            "completed": 0,
+            "abandoned": 0
+          },
+          "lastChosenCommandKind": "replace-cookie",
+          "activeIntent": "setup"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "shuffleSeed": 521167694,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167694,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS11-103-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167675,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167675,
+        "commands": [
+          {
+            "kind": "deploy-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS11-115-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167622,
+        "commands": [
+          {
+            "kind": "skip-on-play",
+            "playerId": "player-one",
+            "sourceInstanceId": "player-one-BS11-115-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167622,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167622,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190490,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190558,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190558,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS10-113-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190525,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190525,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190525,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167459,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167475,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167475,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS11-106-4"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167366,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167366,
+        "commands": [
+          {
+            "kind": "deploy-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS11-113-2",
+            "specialPlayCookieInstanceIds": [
+              "player-one-BS12-099-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167417,
+        "commands": [
+          {
+            "kind": "activate-skill",
+            "playerId": "player-one",
+            "sourceInstanceId": "player-one-BS11-113-2",
+            "trigger": "on-play",
+            "paymentIds": [],
+            "costSupportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [],
+            "battleToHandIds": [],
+            "trashToDeckBottomIds": [],
+            "trashToDeckIds": [],
+            "effectTargets": [
+              []
+            ],
+            "trashCookieToBreakAreaIds": [],
+            "handToBreakAreaIds": [],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167417,
+        "commands": [
+          {
+            "kind": "resolve-draw-up-to",
+            "playerId": "player-one",
+            "drawCount": 2
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167437,
+        "commands": [
+          {
+            "kind": "skip-replacement",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167437,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167437,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190805,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190733,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190733,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS10-115-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190764,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190764,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190764,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167602,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167646,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167646,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS11-110-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167627,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167627,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-BS11-115-3",
+            "targetInstanceId": "player-two-BS11-089-3",
+            "supportPaymentIds": [
+              "player-one-BS11-103-1",
+              "player-one-BS11-106-4",
+              "player-one-BS11-110-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190388,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190388,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190388,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190388,
+        "commands": [
+          {
+            "kind": "resolve-flip",
+            "playerId": "player-two",
+            "activate": true,
+            "discardHandIds": [
+              "player-two-BS2-077-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190426,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190426,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167717,
+        "commands": [
+          {
+            "kind": "resolve-attack-effect",
+            "playerId": "player-one",
+            "targetIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167717,
+        "commands": [
+          {
+            "kind": "resolve-optional-cost-attack",
+            "playerId": "player-one",
+            "action": "skip"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167717,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167717,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191353,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191293,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191293,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS11-076-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191260,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191260,
+        "commands": [
+          {
+            "kind": "deploy-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-ST10-006-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191109,
+        "commands": [
+          {
+            "kind": "play-item",
+            "playerId": "player-two",
+            "instanceId": "player-two-ST10-013-4",
+            "paymentIds": [
+              "player-two-BS10-115-3"
+            ],
+            "supportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [
+              "player-two-ST10-006-2"
+            ],
+            "handToBreakAreaIds": [],
+            "trashCookieToBreakAreaIds": [],
+            "effectTargets": [
+              [
+                "player-one-BS11-113-2"
+              ]
+            ],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191140,
+        "commands": [
+          {
+            "kind": "resolve-ability-effect",
+            "playerId": "player-two",
+            "targetIds": [
+              "player-one-BS11-115-3"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191140,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS4-102-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167103,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS12-098-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191302,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-BS4-102-1",
+            "targetInstanceId": "player-one-BS12-098-3",
+            "supportPaymentIds": [
+              "player-two-BS10-113-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167097,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167097,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167097,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS12-112-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191263,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191263,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166913,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166889,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166889,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS11-096-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166886,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166886,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-BS12-112-1",
+            "targetInstanceId": "player-two-BS11-089-3",
+            "supportPaymentIds": [
+              "player-one-BS11-103-1",
+              "player-one-BS11-106-4",
+              "player-one-BS11-110-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191129,
+        "commands": [
+          {
+            "kind": "play-trap",
+            "playerId": "player-two",
+            "trapInstanceId": "player-two-ST5-020-1",
+            "costOptionIndex": 0,
+            "paymentIds": [
+              "player-two-BS11-076-2"
+            ],
+            "targetIds": [
+              "player-one-BS12-112-1"
+            ],
+            "effectTargets": [
+              [
+                "player-one-BS12-112-1"
+              ]
+            ],
+            "selfTargetIds": [],
+            "supportTrashIds": [],
+            "supportToHandIds": [],
+            "handToSupportIds": [],
+            "discardHandIds": [],
+            "handToBreakIds": [],
+            "positionCostTargetIds": [],
+            "trashBattleCookieIds": [
+              "player-two-BS4-102-1"
+            ],
+            "trashCookieToBreakAreaIds": [],
+            "trashToDeckIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191160,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166855,
+        "commands": [
+          {
+            "kind": "resolve-attack-effect",
+            "playerId": "player-one",
+            "targetIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166855,
+        "commands": [
+          {
+            "kind": "resolve-optional-cost-attack",
+            "playerId": "player-one",
+            "action": "pay",
+            "discardCardIds": [],
+            "targetIds": [
+              "player-one-BS12-096-3",
+              "player-one-BS12-099-1"
+            ],
+            "paymentIds": [],
+            "supportToHandIds": [],
+            "supportToTrashIds": [],
+            "hpToTrashIds": [],
+            "positionCostTargetIds": [],
+            "cookieToBreakAreaIds": [],
+            "trashToDeckIds": [],
+            "hpToHandIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166877,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS12-096-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191160,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS4-102-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166953,
+        "commands": [
+          {
+            "kind": "deploy-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS12-112-4",
+            "specialPlayCookieInstanceIds": [
+              "player-one-BS12-096-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166858,
+        "commands": [
+          {
+            "kind": "skip-replacement",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166858,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521166858,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191002,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191042,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191042,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS2-077-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191075,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191075,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-BS11-089-3",
+            "targetInstanceId": "player-one-BS12-112-4",
+            "supportPaymentIds": [
+              "player-two-BS10-113-1",
+              "player-two-BS10-115-3",
+              "player-two-BS11-076-2"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167324,
+        "commands": [
+          {
+            "kind": "play-trap",
+            "playerId": "player-one",
+            "trapInstanceId": "player-one-BS11-110-2",
+            "costOptionIndex": 0,
+            "paymentIds": [
+              "player-one-BS11-096-3"
+            ],
+            "targetIds": [
+              "player-two-BS11-089-3"
+            ],
+            "selfTargetIds": [],
+            "supportTrashIds": [],
+            "supportToHandIds": [],
+            "handToSupportIds": [],
+            "discardHandIds": [],
+            "handToBreakIds": [],
+            "positionCostTargetIds": [],
+            "trashBattleCookieIds": [],
+            "trashCookieToBreakAreaIds": [],
+            "trashToDeckIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167273,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190998,
+        "commands": [
+          {
+            "kind": "resolve-attack-effect",
+            "playerId": "player-two",
+            "targetIds": [
+              "player-one-BS12-112-4",
+              "player-one-BS11-115-3"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190998,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-BS4-102-2",
+            "targetInstanceId": "player-one-BS11-115-3",
+            "supportPaymentIds": [
+              "player-two-BS2-077-2"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167273,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167273,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190998,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190998,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167304,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167232,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167232,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS11-103-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167247,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167247,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-BS12-112-4",
+            "targetInstanceId": "player-two-BS11-089-3",
+            "supportPaymentIds": [
+              "player-one-BS11-103-1",
+              "player-one-BS11-106-4",
+              "player-one-BS11-110-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191024,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191024,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167247,
+        "commands": [
+          {
+            "kind": "resolve-attack-effect",
+            "playerId": "player-one",
+            "targetIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167247,
+        "commands": [
+          {
+            "kind": "resolve-optional-cost-attack",
+            "playerId": "player-one",
+            "action": "pay",
+            "discardCardIds": [],
+            "targetIds": [
+              "player-one-BS12-096-1",
+              "player-one-BS12-098-1"
+            ],
+            "paymentIds": [],
+            "supportToHandIds": [],
+            "supportToTrashIds": [],
+            "hpToTrashIds": [],
+            "positionCostTargetIds": [],
+            "cookieToBreakAreaIds": [],
+            "trashToDeckIds": [],
+            "hpToHandIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167253,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS12-096-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191030,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS3-107-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167337,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-BS12-096-1",
+            "targetInstanceId": "player-two-BS3-107-2",
+            "supportPaymentIds": [
+              "player-one-BS11-096-3",
+              "player-one-BS11-103-3"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191062,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191062,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191062,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674191062,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-ST10-007-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167309,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167309,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190929,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190873,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190873,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190873,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-BS4-102-2",
+            "targetInstanceId": "player-one-BS12-096-1",
+            "supportPaymentIds": [
+              "player-two-BS10-113-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167142,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167142,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167142,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS12-096-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190857,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-ST10-007-1",
+            "targetInstanceId": "player-one-BS12-096-3",
+            "supportPaymentIds": [
+              "player-two-BS10-115-3",
+              "player-two-BS11-076-2"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167158,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167158,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167158,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521167158,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS12-098-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190965,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674190965,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168555,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168419,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168419,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS11-110-4"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168428,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168428,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-BS12-098-1",
+            "targetInstanceId": "player-two-BS4-102-2",
+            "supportPaymentIds": [
+              "player-one-BS11-103-1",
+              "player-one-BS11-106-4"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189587,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189587,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189587,
+        "commands": [
+          {
+            "kind": "resolve-flip",
+            "playerId": "player-two",
+            "activate": true,
+            "discardHandIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189587,
+        "commands": [
+          {
+            "kind": "resolve-draw-up-to",
+            "playerId": "player-two",
+            "drawCount": 1
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189617,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189617,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS11-089-2"
+          },
+          {
+            "kind": "activate-skill",
+            "playerId": "player-two",
+            "sourceInstanceId": "player-two-BS11-089-2",
+            "trigger": "on-play",
+            "paymentIds": [],
+            "costSupportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [],
+            "battleToHandIds": [],
+            "trashToDeckBottomIds": [],
+            "trashToDeckIds": [],
+            "effectTargets": [
+              []
+            ],
+            "trashCookieToBreakAreaIds": [],
+            "handToBreakAreaIds": [],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189627,
+        "commands": [
+          {
+            "kind": "resolve-draw-up-to",
+            "playerId": "player-two",
+            "drawCount": 2
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189811,
+        "commands": [
+          {
+            "kind": "resolve-opponent-hand-discard",
+            "playerId": "player-two",
+            "cardIds": [
+              "player-two-ST10-014-4"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189588,
+        "commands": [
+          {
+            "kind": "resolve-ability-effect",
+            "playerId": "player-two",
+            "targetIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168427,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-BS11-115-3",
+            "targetInstanceId": "player-two-BS11-089-2",
+            "supportPaymentIds": [
+              "player-one-BS11-110-1",
+              "player-one-BS11-096-3",
+              "player-one-BS11-103-3"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189588,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189588,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189588,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189588,
+        "commands": [
+          {
+            "kind": "resolve-flip",
+            "playerId": "player-two",
+            "activate": true,
+            "discardHandIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189588,
+        "commands": [
+          {
+            "kind": "resolve-draw-up-to",
+            "playerId": "player-two",
+            "drawCount": 1
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189812,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189812,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189812,
+        "commands": [
+          {
+            "kind": "resolve-flip",
+            "playerId": "player-two",
+            "activate": true,
+            "discardHandIds": [],
+            "chooseOneModeIndex": 0
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168560,
+        "commands": [
+          {
+            "kind": "resolve-attack-effect",
+            "playerId": "player-one",
+            "targetIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168560,
+        "commands": [
+          {
+            "kind": "resolve-optional-cost-attack",
+            "playerId": "player-one",
+            "action": "skip"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189711,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS3-107-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168472,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168472,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189760,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189568,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189568,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS10-115-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189601,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189601,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-BS3-107-1",
+            "targetInstanceId": "player-one-BS12-098-1",
+            "supportPaymentIds": [
+              "player-two-BS10-113-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168414,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168414,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168414,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS12-096-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189651,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-ST10-007-1",
+            "targetInstanceId": "player-one-BS12-096-2",
+            "supportPaymentIds": [
+              "player-two-BS10-115-3",
+              "player-two-BS11-076-2"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168492,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168492,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168492,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168492,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS12-099-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189650,
+        "commands": [
+          {
+            "kind": "play-item",
+            "playerId": "player-two",
+            "instanceId": "player-two-ST10-013-3",
+            "paymentIds": [
+              "player-two-BS2-077-2"
+            ],
+            "supportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [
+              "player-two-ST10-007-1"
+            ],
+            "handToBreakAreaIds": [],
+            "trashCookieToBreakAreaIds": [],
+            "effectTargets": [
+              [
+                "player-one-BS12-099-1"
+              ]
+            ],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 674189749,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS2-056-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 521168566,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS12-099-3"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "policySha256": "38f6a12ce820a4d7024ef67ae459977eda59d2e4d4a05770519b89e96c7d5dd7",
+    "color": "green",
+    "seed": 204512101,
+    "checkpoints": [
+      {
+        "stepCount": 148,
+        "index": 148,
+        "actor": "player-one",
+        "memory": {
+          "observerId": "player-one",
+          "knowledgeState": {
+            "observerId": "player-one",
+            "deckSequenceVersion": {
+              "player-one": 0,
+              "player-two": 0
+            },
+            "facts": [
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-059",
+                "instanceId": "player-one-BS7-059-2",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-062",
+                "instanceId": "player-one-BS7-062-1",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS4-049",
+                "instanceId": "player-one-BS4-049-1",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-062",
+                "instanceId": "player-one-BS7-062-4",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-104",
+                "instanceId": "player-one-P-104-2",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-046",
+                "instanceId": "player-one-BS7-046-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-046",
+                "instanceId": "player-one-BS7-046-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-046",
+                "instanceId": "player-one-BS7-046-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-049",
+                "instanceId": "player-one-BS7-049-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-049",
+                "instanceId": "player-one-BS7-049-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-056",
+                "instanceId": "player-one-BS7-056-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-057",
+                "instanceId": "player-one-BS7-057-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-057",
+                "instanceId": "player-one-BS7-057-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-057",
+                "instanceId": "player-one-BS7-057-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-062",
+                "instanceId": "player-one-BS7-062-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-064",
+                "instanceId": "player-one-BS7-064-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-065",
+                "instanceId": "player-one-BS7-065-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS8-059",
+                "instanceId": "player-one-BS8-059-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-104",
+                "instanceId": "player-one-P-104-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-104",
+                "instanceId": "player-one-P-104-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-104",
+                "instanceId": "player-one-P-104-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-114",
+                "instanceId": "player-one-P-114-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-115",
+                "instanceId": "player-one-P-115-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-115",
+                "instanceId": "player-one-P-115-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "ST3-016",
+                "instanceId": "player-one-ST3-016-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "ST3-019",
+                "instanceId": "player-one-ST3-019-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "ST3-019",
+                "instanceId": "player-one-ST3-019-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "ST8-018",
+                "instanceId": "player-one-ST8-018-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "ST8-018",
+                "instanceId": "player-one-ST8-018-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-056",
+                "instanceId": "player-one-BS7-056-3",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-059",
+                "instanceId": "player-one-BS7-059-4",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-062",
+                "instanceId": "player-one-BS7-062-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-076",
+                "instanceId": "player-two-BS11-076-1",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-002",
+                "instanceId": "player-two-ST10-002-1",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS4-102",
+                "instanceId": "player-two-BS4-102-1",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS4-102",
+                "instanceId": "player-two-BS4-102-4",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-006",
+                "instanceId": "player-two-ST10-006-2",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-115",
+                "instanceId": "player-two-BS10-115-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-085",
+                "instanceId": "player-two-BS11-085-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-089",
+                "instanceId": "player-two-BS11-089-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-058",
+                "instanceId": "player-two-BS2-058-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-058",
+                "instanceId": "player-two-BS2-058-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-077",
+                "instanceId": "player-two-BS2-077-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-077",
+                "instanceId": "player-two-BS2-077-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-077",
+                "instanceId": "player-two-BS2-077-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS3-107",
+                "instanceId": "player-two-BS3-107-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS3-107",
+                "instanceId": "player-two-BS3-107-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS3-107",
+                "instanceId": "player-two-BS3-107-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS4-102",
+                "instanceId": "player-two-BS4-102-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS6-103",
+                "instanceId": "player-two-BS6-103-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS9-096",
+                "instanceId": "player-two-BS9-096-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-006",
+                "instanceId": "player-two-ST10-006-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-006",
+                "instanceId": "player-two-ST10-006-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-007",
+                "instanceId": "player-two-ST10-007-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-013",
+                "instanceId": "player-two-ST10-013-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-013",
+                "instanceId": "player-two-ST10-013-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-013",
+                "instanceId": "player-two-ST10-013-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-014",
+                "instanceId": "player-two-ST10-014-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-014",
+                "instanceId": "player-two-ST10-014-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-014",
+                "instanceId": "player-two-ST10-014-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST5-020",
+                "instanceId": "player-two-ST5-020-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST5-020",
+                "instanceId": "player-two-ST5-020-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST5-020",
+                "instanceId": "player-two-ST5-020-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-113",
+                "instanceId": "player-two-BS10-113-3",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-115",
+                "instanceId": "player-two-BS10-115-3",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-119",
+                "instanceId": "player-two-BS10-119-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-076",
+                "instanceId": "player-two-BS11-076-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-080",
+                "instanceId": "player-two-BS2-080-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-007",
+                "instanceId": "player-two-ST10-007-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              }
+            ]
+          },
+          "decisionCount": 71,
+          "intentStreak": 5,
+          "comboTelemetry": {
+            "started": 0,
+            "completed": 0,
+            "abandoned": 0
+          },
+          "lastChosenCommandKind": "advance-phase",
+          "activeIntent": "tempo"
+        }
+      },
+      {
+        "stepCount": 153,
+        "index": 153,
+        "actor": "player-one",
+        "memory": {
+          "observerId": "player-one",
+          "knowledgeState": {
+            "observerId": "player-one",
+            "deckSequenceVersion": {
+              "player-one": 0,
+              "player-two": 0
+            },
+            "facts": [
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-059",
+                "instanceId": "player-one-BS7-059-2",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-113",
+                "instanceId": "player-one-P-113-1",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS4-049",
+                "instanceId": "player-one-BS4-049-1",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-062",
+                "instanceId": "player-one-BS7-062-1",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-062",
+                "instanceId": "player-one-BS7-062-4",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-104",
+                "instanceId": "player-one-P-104-2",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-046",
+                "instanceId": "player-one-BS7-046-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-046",
+                "instanceId": "player-one-BS7-046-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-046",
+                "instanceId": "player-one-BS7-046-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-049",
+                "instanceId": "player-one-BS7-049-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-049",
+                "instanceId": "player-one-BS7-049-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-056",
+                "instanceId": "player-one-BS7-056-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-057",
+                "instanceId": "player-one-BS7-057-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-057",
+                "instanceId": "player-one-BS7-057-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-057",
+                "instanceId": "player-one-BS7-057-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-062",
+                "instanceId": "player-one-BS7-062-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-064",
+                "instanceId": "player-one-BS7-064-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-065",
+                "instanceId": "player-one-BS7-065-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS8-059",
+                "instanceId": "player-one-BS8-059-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-104",
+                "instanceId": "player-one-P-104-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-104",
+                "instanceId": "player-one-P-104-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-104",
+                "instanceId": "player-one-P-104-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-114",
+                "instanceId": "player-one-P-114-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-115",
+                "instanceId": "player-one-P-115-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-115",
+                "instanceId": "player-one-P-115-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "P-115",
+                "instanceId": "player-one-P-115-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "ST3-016",
+                "instanceId": "player-one-ST3-016-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "ST3-019",
+                "instanceId": "player-one-ST3-019-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "ST3-019",
+                "instanceId": "player-one-ST3-019-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "ST8-018",
+                "instanceId": "player-one-ST8-018-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "ST8-018",
+                "instanceId": "player-one-ST8-018-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-056",
+                "instanceId": "player-one-BS7-056-3",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-059",
+                "instanceId": "player-one-BS7-059-4",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-one",
+                "cardId": "BS7-062",
+                "instanceId": "player-one-BS7-062-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-076",
+                "instanceId": "player-two-BS11-076-1",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-002",
+                "instanceId": "player-two-ST10-002-1",
+                "position": "public-zone",
+                "publicZone": "battle",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS4-102",
+                "instanceId": "player-two-BS4-102-1",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS4-102",
+                "instanceId": "player-two-BS4-102-4",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-006",
+                "instanceId": "player-two-ST10-006-2",
+                "position": "public-zone",
+                "publicZone": "break",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-115",
+                "instanceId": "player-two-BS10-115-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-085",
+                "instanceId": "player-two-BS11-085-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-089",
+                "instanceId": "player-two-BS11-089-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-058",
+                "instanceId": "player-two-BS2-058-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-058",
+                "instanceId": "player-two-BS2-058-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-077",
+                "instanceId": "player-two-BS2-077-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-077",
+                "instanceId": "player-two-BS2-077-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-077",
+                "instanceId": "player-two-BS2-077-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS3-107",
+                "instanceId": "player-two-BS3-107-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS3-107",
+                "instanceId": "player-two-BS3-107-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS3-107",
+                "instanceId": "player-two-BS3-107-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS4-102",
+                "instanceId": "player-two-BS4-102-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS6-103",
+                "instanceId": "player-two-BS6-103-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS9-096",
+                "instanceId": "player-two-BS9-096-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-006",
+                "instanceId": "player-two-ST10-006-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-006",
+                "instanceId": "player-two-ST10-006-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-007",
+                "instanceId": "player-two-ST10-007-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-013",
+                "instanceId": "player-two-ST10-013-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-013",
+                "instanceId": "player-two-ST10-013-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-013",
+                "instanceId": "player-two-ST10-013-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-014",
+                "instanceId": "player-two-ST10-014-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-014",
+                "instanceId": "player-two-ST10-014-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-014",
+                "instanceId": "player-two-ST10-014-4",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST5-020",
+                "instanceId": "player-two-ST5-020-1",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST5-020",
+                "instanceId": "player-two-ST5-020-2",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST5-020",
+                "instanceId": "player-two-ST5-020-3",
+                "position": "public-zone",
+                "publicZone": "discard",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-discard",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-113",
+                "instanceId": "player-two-BS10-113-3",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-115",
+                "instanceId": "player-two-BS10-115-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-115",
+                "instanceId": "player-two-BS10-115-3",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS10-119",
+                "instanceId": "player-two-BS10-119-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS11-076",
+                "instanceId": "player-two-BS11-076-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "BS2-080",
+                "instanceId": "player-two-BS2-080-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              },
+              {
+                "playerId": "player-two",
+                "cardId": "ST10-007",
+                "instanceId": "player-two-ST10-007-2",
+                "position": "public-zone",
+                "publicZone": "support",
+                "certainty": "publicly-revealed",
+                "source": {
+                  "event": "public-play",
+                  "observer": "player-one"
+                }
+              }
+            ]
+          },
+          "decisionCount": 75,
+          "intentStreak": 5,
+          "comboTelemetry": {
+            "started": 0,
+            "completed": 0,
+            "abandoned": 0
+          },
+          "lastChosenCommandKind": "replace-cookie",
+          "activeIntent": "tempo"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "shuffleSeed": 526844411,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844411,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS7-049-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844302,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844302,
+        "commands": [
+          {
+            "kind": "deploy-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS4-049-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844346,
+        "commands": [
+          {
+            "kind": "activate-skill",
+            "playerId": "player-one",
+            "sourceInstanceId": "player-one-BS4-049-1",
+            "trigger": "on-play",
+            "paymentIds": [],
+            "costSupportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [],
+            "battleToHandIds": [],
+            "trashToDeckBottomIds": [],
+            "trashToDeckIds": [],
+            "effectTargets": [
+              [
+                "player-two-ST10-007-2"
+              ]
+            ],
+            "trashCookieToBreakAreaIds": [],
+            "handToBreakAreaIds": [],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869765,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-ST10-006-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844251,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844251,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869831,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869643,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869643,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS10-113-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869674,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869674,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-ST10-006-2",
+            "targetInstanceId": "player-one-BS4-049-1",
+            "supportPaymentIds": [
+              "player-two-ST10-007-2",
+              "player-two-BS10-113-3"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844181,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844181,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844181,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869674,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869674,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844148,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844132,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844132,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS7-059-4"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844049,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844049,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-P-115-1",
+            "targetInstanceId": "player-two-ST10-006-2",
+            "supportPaymentIds": [
+              "player-one-BS7-049-1",
+              "player-one-BS7-059-4"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676870062,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676870062,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676870062,
+        "commands": [
+          {
+            "kind": "resolve-flip",
+            "playerId": "player-two",
+            "activate": true,
+            "discardHandIds": [
+              "player-two-ST10-014-3"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844021,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844021,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676870125,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869937,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869937,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS11-076-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869904,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869904,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-ST10-006-2",
+            "targetInstanceId": "player-one-BS4-049-1",
+            "supportPaymentIds": [
+              "player-two-ST10-007-2",
+              "player-two-BS10-113-3"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526843951,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526843951,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526843951,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869904,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869904,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526843982,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526843942,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526843942,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS7-062-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526843945,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526843945,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-BS4-049-1",
+            "targetInstanceId": "player-two-ST10-006-2",
+            "supportPaymentIds": [
+              "player-one-BS7-049-1",
+              "player-one-BS7-059-4",
+              "player-one-BS7-062-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869910,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869910,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869910,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869910,
+        "commands": [
+          {
+            "kind": "resolve-flip",
+            "playerId": "player-two",
+            "activate": true,
+            "discardHandIds": [],
+            "chooseOneModeIndex": 0
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869917,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869917,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-ST10-007-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526843962,
+        "commands": [
+          {
+            "kind": "activate-skill",
+            "playerId": "player-one",
+            "sourceInstanceId": "player-one-P-115-1",
+            "trigger": "activate",
+            "paymentIds": [],
+            "costSupportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [],
+            "battleToHandIds": [],
+            "trashToDeckBottomIds": [],
+            "trashToDeckIds": [],
+            "effectTargets": [
+              [],
+              [
+                "player-one-BS7-049-1"
+              ]
+            ],
+            "trashCookieToBreakAreaIds": [],
+            "handToBreakAreaIds": [],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844399,
+        "commands": [
+          {
+            "kind": "skip-replacement",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844399,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844399,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869491,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869555,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869555,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS2-080-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869522,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869522,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-ST10-007-1",
+            "targetInstanceId": "player-one-BS4-049-1",
+            "supportPaymentIds": [
+              "player-two-ST10-007-2",
+              "player-two-BS10-113-3"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844589,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844589,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844589,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844589,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-P-115-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869510,
+        "commands": [
+          {
+            "kind": "play-item",
+            "playerId": "player-two",
+            "instanceId": "player-two-ST10-013-2",
+            "paymentIds": [
+              "player-two-BS11-076-2"
+            ],
+            "supportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [
+              "player-two-ST10-007-1"
+            ],
+            "handToBreakAreaIds": [],
+            "trashCookieToBreakAreaIds": [],
+            "effectTargets": [
+              [
+                "player-one-BS7-049-1"
+              ]
+            ],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869473,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-ST10-002-1"
+          },
+          {
+            "kind": "activate-skill",
+            "playerId": "player-two",
+            "sourceInstanceId": "player-two-ST10-002-1",
+            "trigger": "on-play",
+            "paymentIds": [],
+            "costSupportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [],
+            "battleToHandIds": [],
+            "trashToDeckBottomIds": [],
+            "trashToDeckIds": [],
+            "effectTargets": [
+              [
+                "player-two-BS11-089-2"
+              ]
+            ],
+            "trashCookieToBreakAreaIds": [],
+            "handToBreakAreaIds": [],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869474,
+        "commands": [
+          {
+            "kind": "activate-skill",
+            "playerId": "player-two",
+            "sourceInstanceId": "player-two-BS11-089-2",
+            "trigger": "on-play",
+            "paymentIds": [],
+            "costSupportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [],
+            "battleToHandIds": [],
+            "trashToDeckBottomIds": [],
+            "trashToDeckIds": [],
+            "effectTargets": [
+              []
+            ],
+            "trashCookieToBreakAreaIds": [],
+            "handToBreakAreaIds": [],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869481,
+        "commands": [
+          {
+            "kind": "resolve-draw-up-to",
+            "playerId": "player-two",
+            "drawCount": 2
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869557,
+        "commands": [
+          {
+            "kind": "resolve-opponent-hand-discard",
+            "playerId": "player-two",
+            "cardIds": [
+              "player-two-ST5-020-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869458,
+        "commands": [
+          {
+            "kind": "resolve-ability-effect",
+            "playerId": "player-two",
+            "targetIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844525,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS7-062-4"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869408,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869408,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844670,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844598,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844598,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS7-059-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844601,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844601,
+        "commands": [
+          {
+            "kind": "activate-skill",
+            "playerId": "player-one",
+            "sourceInstanceId": "player-one-P-115-2",
+            "trigger": "activate",
+            "paymentIds": [],
+            "costSupportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [],
+            "battleToHandIds": [],
+            "trashToDeckBottomIds": [],
+            "trashToDeckIds": [],
+            "effectTargets": [
+              [],
+              [
+                "player-one-BS7-059-2"
+              ]
+            ],
+            "trashCookieToBreakAreaIds": [],
+            "handToBreakAreaIds": [],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844613,
+        "commands": [
+          {
+            "kind": "activate-skill",
+            "playerId": "player-one",
+            "sourceInstanceId": "player-one-BS7-059-2",
+            "trigger": "on-play",
+            "paymentIds": [],
+            "costSupportToTrashIds": [],
+            "supportToHandIds": [],
+            "discardHandIds": [],
+            "hpToTrashTargetIds": [],
+            "trashBattleCookieIds": [],
+            "battleToHandIds": [],
+            "trashToDeckBottomIds": [],
+            "trashToDeckIds": [],
+            "effectTargets": [
+              [
+                "player-two-BS11-089-2"
+              ]
+            ],
+            "trashCookieToBreakAreaIds": [],
+            "handToBreakAreaIds": [],
+            "chooseOneModes": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844613,
+        "commands": [
+          {
+            "kind": "skip-replacement",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844613,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-BS7-062-4",
+            "targetInstanceId": "player-two-BS11-089-2",
+            "supportPaymentIds": [
+              "player-one-BS7-059-4"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869626,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869626,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844613,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844613,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869205,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869277,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869277,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS10-115-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869308,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869308,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-ST10-002-1",
+            "targetInstanceId": "player-one-BS7-062-4",
+            "supportPaymentIds": [
+              "player-two-ST10-007-2",
+              "player-two-BS10-113-3",
+              "player-two-BS11-076-2"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844803,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844803,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869308,
+        "commands": [
+          {
+            "kind": "resolve-attack-effect",
+            "playerId": "player-two",
+            "targetIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869308,
+        "commands": [
+          {
+            "kind": "resolve-optional-cost-attack",
+            "playerId": "player-two",
+            "action": "pay",
+            "discardCardIds": [],
+            "targetIds": [
+              "player-two-BS11-089-2"
+            ],
+            "paymentIds": [],
+            "supportToHandIds": [],
+            "supportToTrashIds": [],
+            "hpToTrashIds": [],
+            "positionCostTargetIds": [],
+            "cookieToBreakAreaIds": [],
+            "trashToDeckIds": [],
+            "hpToHandIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869308,
+        "commands": [
+          {
+            "kind": "resolve-draw-up-to",
+            "playerId": "player-two",
+            "drawCount": 2
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869252,
+        "commands": [
+          {
+            "kind": "resolve-opponent-hand-discard",
+            "playerId": "player-two",
+            "cardIds": [
+              "player-two-ST5-020-2"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869351,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS4-102-4"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844922,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-P-104-2"
+          },
+          {
+            "kind": "skip-on-play",
+            "playerId": "player-one",
+            "sourceInstanceId": "player-one-P-104-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869358,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869358,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844848,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844760,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844760,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS7-062-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844749,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844749,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-P-104-2",
+            "targetInstanceId": "player-two-BS4-102-4",
+            "supportPaymentIds": [
+              "player-one-BS7-059-4",
+              "player-one-BS7-062-1",
+              "player-one-BS7-062-2"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869234,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869234,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844749,
+        "commands": [
+          {
+            "kind": "resolve-attack-effect",
+            "playerId": "player-one",
+            "targetIds": [
+              "player-one-BS7-062-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844760,
+        "commands": [
+          {
+            "kind": "resolve-attack-effect",
+            "playerId": "player-one",
+            "targetIds": [
+              "player-two-ST10-002-1"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869223,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS3-107-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844858,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844858,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869158,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869354,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869354,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS10-119-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869323,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869323,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-ST10-002-1",
+            "targetInstanceId": "player-one-P-104-2",
+            "supportPaymentIds": [
+              "player-two-ST10-007-2",
+              "player-two-BS10-113-3",
+              "player-two-BS11-076-2"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844916,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844916,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844916,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844916,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869323,
+        "commands": [
+          {
+            "kind": "resolve-attack-effect",
+            "playerId": "player-two",
+            "targetIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869323,
+        "commands": [
+          {
+            "kind": "resolve-optional-cost-attack",
+            "playerId": "player-two",
+            "action": "pay",
+            "discardCardIds": [],
+            "targetIds": [
+              "player-two-BS3-107-3"
+            ],
+            "paymentIds": [],
+            "supportToHandIds": [],
+            "supportToTrashIds": [],
+            "hpToTrashIds": [],
+            "positionCostTargetIds": [],
+            "cookieToBreakAreaIds": [],
+            "trashToDeckIds": [],
+            "hpToHandIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869323,
+        "commands": [
+          {
+            "kind": "resolve-draw-up-to",
+            "playerId": "player-two",
+            "drawCount": 2
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869271,
+        "commands": [
+          {
+            "kind": "resolve-opponent-hand-discard",
+            "playerId": "player-two",
+            "cardIds": [
+              "player-two-ST5-020-3"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869364,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS4-102-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869330,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-BS4-102-1",
+            "targetInstanceId": "player-one-P-104-2",
+            "supportPaymentIds": [
+              "player-two-BS2-080-2"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844909,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844909,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844909,
+        "commands": [
+          {
+            "kind": "resolve-flip",
+            "playerId": "player-one",
+            "activate": false,
+            "discardHandIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844909,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS7-062-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869312,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869312,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844958,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844970,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844970,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-one",
+            "instanceId": "player-one-BS7-056-3"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844953,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844953,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-one",
+            "attackerInstanceId": "player-one-BS7-062-1",
+            "targetInstanceId": "player-two-BS4-102-1",
+            "supportPaymentIds": [
+              "player-one-BS7-059-4"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676868902,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676868902,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676868902,
+        "commands": [
+          {
+            "kind": "resolve-flip",
+            "playerId": "player-two",
+            "activate": true,
+            "discardHandIds": []
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676868902,
+        "commands": [
+          {
+            "kind": "resolve-draw-up-to",
+            "playerId": "player-two",
+            "drawCount": 1
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676868874,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS11-076-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844951,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526844951,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869007,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869111,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869111,
+        "commands": [
+          {
+            "kind": "place-support",
+            "playerId": "player-two",
+            "instanceId": "player-two-BS10-115-2"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869012,
+        "commands": [
+          {
+            "kind": "advance-phase",
+            "playerId": "player-two"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869012,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-BS11-076-1",
+            "targetInstanceId": "player-one-BS7-062-1",
+            "supportPaymentIds": [
+              "player-two-ST10-007-2",
+              "player-two-BS10-113-3"
+            ]
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526845099,
+        "commands": [
+          {
+            "kind": "skip-trap",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526845099,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526845099,
+        "commands": [
+          {
+            "kind": "resolve-next-damage",
+            "playerId": "player-one"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 526845099,
+        "commands": [
+          {
+            "kind": "replace-cookie",
+            "playerId": "player-one",
+            "instanceId": "player-one-P-113-1"
+          }
+        ]
+      },
+      {
+        "shuffleSeed": 676869038,
+        "commands": [
+          {
+            "kind": "declare-attack",
+            "playerId": "player-two",
+            "attackerInstanceId": "player-two-ST10-002-1",
+            "targetInstanceId": "player-one-P-113-1",
+            "supportPaymentIds": [
+              "player-two-BS11-076-2",
+              "player-two-BS2-080-2",
+              "player-two-BS10-115-3"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]
