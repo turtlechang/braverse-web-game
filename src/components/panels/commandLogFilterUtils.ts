@@ -3,7 +3,7 @@ import {
   type CommandLogEntry,
   type GameCommand,
   type LogCategory,
-} from '../../game'
+} from '../../game/core'
 
 /** 舊資料／外部資料沒有 `category` 欄位時，退回用 commandKind 對照表查。 */
 export const resolveEntryCategory = (entry: CommandLogEntry): LogCategory =>

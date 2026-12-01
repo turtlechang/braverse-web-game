@@ -19,7 +19,7 @@ import {
   selectEnergyPayment,
   type GameState,
   type PlayerId,
-} from '../../game'
+} from '../../game/core'
 import { CardFace } from '../cards/CardVisuals'
 import { computeOpponentFan } from './opponentFan'
 import { computePlayerHandFan } from './playerHandFan'

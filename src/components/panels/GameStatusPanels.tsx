@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { getEnergyCostTotal, type AiMatchResult, type EnergyCost } from '../../game'
+import { getEnergyCostTotal, type AiMatchResult, type EnergyCost } from '../../game/core'
 import { EnergyCostIcons } from '../cards/CardVisuals'
 import './GameStatusPanels.css'
 

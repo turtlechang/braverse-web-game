@@ -1,8 +1,3 @@
-import officialRedSample from '../../data/cards/official-sample.en.json'
-import officialGreenSample from '../../data/cards/official-starter-deck-green.en.json'
-import officialYellowSample from '../../data/cards/official-starter-deck-yellow.en.json'
-import officialBlueSample from '../../data/cards/official-starter-deck-blue.en.json'
-import officialPurpleSample from '../../data/cards/official-starter-deck-purple.en.json'
 import bs4RedDeck from '../../data/decks/bs4-red-fire-spirit.json'
 import bs4YellowDeck from '../../data/decks/bs4-yellow-millennial.json'
 import bs4GreenDeck from '../../data/decks/bs4-green-wind-archer.json'
@@ -964,11 +959,7 @@ const createOfficialStarterDeckFromRecipe = (
 export const createOfficialRedStarterDeck = (
   playerId: PlayerId,
 ): GameCard[] =>
-  createOfficialStarterDeckFromRecipe(
-    playerId,
-    OFFICIAL_RED_STARTER_DECK,
-    officialRedSample.cards as OfficialCardRecord[],
-  )
+  createOfficialStarterDeckFromRecipe(playerId, OFFICIAL_RED_STARTER_DECK, [])
 
 export const createOfficialYellowStarterDeck = (
   playerId: PlayerId,
@@ -976,26 +967,18 @@ export const createOfficialYellowStarterDeck = (
   createOfficialStarterDeckFromRecipe(
     playerId,
     OFFICIAL_YELLOW_STARTER_DECK,
-    officialYellowSample.cards as OfficialCardRecord[],
+    [],
   )
 
 export const createOfficialGreenStarterDeck = (
   playerId: PlayerId,
 ): GameCard[] =>
-  createOfficialStarterDeckFromRecipe(
-    playerId,
-    OFFICIAL_GREEN_STARTER_DECK,
-    officialGreenSample.cards as OfficialCardRecord[],
-  )
+  createOfficialStarterDeckFromRecipe(playerId, OFFICIAL_GREEN_STARTER_DECK, [])
 
 export const createOfficialBlueStarterDeck = (
   playerId: PlayerId,
 ): GameCard[] =>
-  createOfficialStarterDeckFromRecipe(
-    playerId,
-    OFFICIAL_BLUE_STARTER_DECK,
-    officialBlueSample.cards as OfficialCardRecord[],
-  )
+  createOfficialStarterDeckFromRecipe(playerId, OFFICIAL_BLUE_STARTER_DECK, [])
 
 export const createOfficialPurpleStarterDeck = (
   playerId: PlayerId,
@@ -1003,7 +986,7 @@ export const createOfficialPurpleStarterDeck = (
   createOfficialStarterDeckFromRecipe(
     playerId,
     OFFICIAL_PURPLE_STARTER_DECK,
-    officialPurpleSample.cards as OfficialCardRecord[],
+    [],
   )
 
 export const createAiPresetBs2RedDeck = (playerId: PlayerId): GameCard[] =>

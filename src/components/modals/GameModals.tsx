@@ -18,10 +18,10 @@ import type {
   GameCard,
   CookieCard,
   PlayerId,
-} from '../../game'
+} from '../../game/core'
 import type { BattleUiTrapEffectTargetStep } from '../../hooks/battleUiContracts'
-import type { CookieInBattle } from '../../game'
-import { OFFICIAL_DECK_RECIPES } from '../../game'
+import type { CookieInBattle } from '../../game/core'
+import { OFFICIAL_DECK_RECIPES } from '../../game/core'
 import type { CustomDeck } from '../../game/custom-deck'
 import { loadCustomDecks } from '../../game/custom-deck'
 import { getCardPoolEntry } from '../../game/card-pool'
@@ -30,7 +30,7 @@ import {
   CardEffectText,
   EnergyCostIcons,
 } from '../cards/CardVisuals'
-import { getCookieEffectiveLevel, getDiscardHandCostCandidates } from '../../game'
+import { getCookieEffectiveLevel, getDiscardHandCostCandidates } from '../../game/core'
 import { deckChoiceLabel } from '../gameUiLabels'
 import {
   GuidedPhaseSteps,

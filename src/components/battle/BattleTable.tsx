@@ -1,6 +1,6 @@
 import type { MatchAnimations } from '../../hooks/useMatchAnimations'
 import { MatchAnimationLayer } from './MatchAnimationLayer'
-import type { GameCard } from '../../game'
+import type { GameCard } from '../../game/core'
 import { BattleRow, type BattleRowProps } from './BattleRow'
 import { AttackPreviewArrow, type AttackPreviewArrowProps } from './AttackPreviewArrow'
 import { CenterCardPreview, type CenterCardPreviewProps } from './CenterCardPreview'

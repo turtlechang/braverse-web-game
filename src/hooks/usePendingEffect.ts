@@ -8,7 +8,7 @@ import type {
   PlayerId,
   StageAbility,
   SkillTrigger,
-} from '../game'
+} from '../game/core'
 import {
   applyGameCommand,
   canActivateCookieSkill,
@@ -63,8 +63,8 @@ import {
   isChooseOneModePlayable,
   isEffectUntargeted,
   validateEnergyPayment,
-} from '../game'
-import { expandChooseOne } from '../game'
+} from '../game/core'
+import { expandChooseOne } from '../game/core'
 import { compileEffectDecisionDescriptor } from '../game/decision-descriptor-compiler'
 import { describeEffectResult } from '../components/effects/effectUiUtils'
 import type { PendingEffect } from '../components/effects/effectUiTypes'

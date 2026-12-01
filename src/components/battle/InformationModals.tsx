@@ -1,6 +1,6 @@
 import { phaseLabels } from '../gameUiLabels'
-import { serializeReplayIssueBundle } from '../../game'
-import type { CookieCard, GameCard } from '../../game'
+import { serializeReplayIssueBundle } from '../../game/core'
+import type { CookieCard, GameCard } from '../../game/core'
 import {
   DiscardRevealModal,
   CardDetailModal,

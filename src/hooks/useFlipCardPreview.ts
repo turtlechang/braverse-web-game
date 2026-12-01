@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { GameCard, PendingBattle, PlayerId } from '../game'
+import type { GameCard, PendingBattle, PlayerId } from '../game/core'
 
 export const FLIP_CARD_PREVIEW_DURATION = 3000
 

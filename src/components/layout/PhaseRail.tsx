@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import type { TurnPhase } from '../../game'
+import type { TurnPhase } from '../../game/core'
 import { phaseLabels } from '../gameUiLabels'
 import './PhaseRail.css'
 import { PlayerGuideButton } from '../help/PlayerGuide'

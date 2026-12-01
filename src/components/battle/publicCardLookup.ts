@@ -1,4 +1,4 @@
-import type { GameCard, GameState } from '../../game'
+import type { GameCard, GameState } from '../../game/core'
 
 /** 只從目前畫面已存在的狀態找卡牌，線上模式不會自行揭露未公開手牌。 */
 export const findCardInGame = (

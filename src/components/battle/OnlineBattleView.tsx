@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { GameState, PlayerId } from '../../game'
+import type { GameState, PlayerId } from '../../game/core'
 import {
   buildBattleReplayExport,
   canSpecialPlayCookie,
@@ -8,7 +8,7 @@ import {
   hasPendingCardResolution,
   getTrashBattleCookieCostCandidates,
   validateEnergyPayment,
-} from '../../game'
+} from '../../game/core'
 import { useOnlineMatchController } from '../../hooks/useOnlineMatchController'
 import type { OnlineConnectionMode } from '../../hooks/useOnlineMatch'
 import { useOnlinePendingEffect } from '../../hooks/useOnlinePendingEffect'
@@ -42,7 +42,7 @@ import {
   SpecialPlayModal,
   StagePlacementModal,
 } from '../modals/GameModals'
-import type { GameCard } from '../../game'
+import type { GameCard } from '../../game/core'
 import type {
   AttackSelectionPreview,
   OnlineOpeningAction,

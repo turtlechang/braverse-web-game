@@ -8,7 +8,7 @@ import type {
   PlayerState,
   ReplacementTask,
   SupportCard,
-} from '../game'
+} from '../game/core'
 import type { DispatchGameCommand } from './useBattleActions'
 
 /**

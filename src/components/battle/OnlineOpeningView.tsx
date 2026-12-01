@@ -1,4 +1,4 @@
-import type { GameCard, PlayerId } from '../../game'
+import type { GameCard, PlayerId } from '../../game/core'
 import type {
   OnlineOpeningAction,
   OnlineOpeningSnapshot,

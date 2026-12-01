@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { BookOpen, X } from 'lucide-react'
 import { useModalFocus } from '../../hooks/useModalFocus'
-import type { TurnPhase } from '../../game'
+import type { TurnPhase } from '../../game/core'
 import './PlayerGuide.css'
 
 const phaseHelp: Record<TurnPhase, string> = {

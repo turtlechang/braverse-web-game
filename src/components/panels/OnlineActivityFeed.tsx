@@ -20,11 +20,11 @@ import type {
   LogCategory,
   LogStepDetail,
   PlayerId,
-} from '../../game'
+} from '../../game/core'
 import {
   buildBattleReplayExport,
   serializeReplayIssueBundle,
-} from '../../game'
+} from '../../game/core'
 import { buildIssueBundleFromProvider } from '../../hooks/issueBundleSource'
 import { CardFace } from '../cards/CardVisuals'
 import { copyTextToClipboard } from '../copyTextToClipboard'

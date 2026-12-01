@@ -4,7 +4,7 @@ import type {
   GameCommand,
   GameState,
   PlayerId,
-} from '../game'
+} from '../game/core'
 import type {
   AttackSelectionPreview,
   ClientMessage,

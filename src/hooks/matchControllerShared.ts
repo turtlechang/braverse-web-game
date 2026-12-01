@@ -8,7 +8,7 @@ import type {
   PlayerId,
   PlayerState,
   ReplacementTask,
-} from '../game'
+} from '../game/core'
 import {
   getDiscardHandCostCandidates,
   getEnergyCostTotal,
@@ -21,7 +21,7 @@ import {
   isEnergyColorCompatibleWithCost,
   isSupportToHandCostCandidate,
   validateEnergyPayment,
-} from '../game'
+} from '../game/core'
 
 export const opponentOfId = (playerId: PlayerId): PlayerId =>
   playerId === 'player-one' ? 'player-two' : 'player-one'

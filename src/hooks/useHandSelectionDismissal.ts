@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { GameCard } from '../game'
+import type { GameCard } from '../game/core'
 
 /**
  * 手牌選取狀態與解除選取行為,本機與線上戰場共用:點擊 `.hand-card-wrap` 以外

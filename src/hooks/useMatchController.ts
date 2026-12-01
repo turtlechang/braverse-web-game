@@ -2,7 +2,7 @@ import { seedOfflineShuffleCommand } from './offline-shuffle-command'
 import { getBattleCookiePositionCostCandidates } from '../game/battle-position-cost'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { describeOpeningDeal } from '../game/presentation'
-import type { BattleReplayAiMetadata, GameCommand, GameState, PlayerId, ReplayIssueBundleV1, SupportCard } from '../game'
+import type { BattleReplayAiMetadata, GameCommand, GameState, PlayerId, ReplayIssueBundleV1, SupportCard } from '../game/core'
 import {
   applyGameCommand,
   createDemoSetupGame,
@@ -43,7 +43,7 @@ import {
   validateEnergyPayment,
   type BuiltInDeckChoice,
   type DeckChoice,
-} from '../game'
+} from '../game/core'
 import { resolveSyncTestStateGame, type TestStateConfig } from '../game/test-state-registry'
 import { useMatchSetup } from './useMatchSetup'
 import { useMatchAnimations } from './useMatchAnimations'

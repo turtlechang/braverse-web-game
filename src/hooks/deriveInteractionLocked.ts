@@ -1,4 +1,4 @@
-import type { GameState, PlayerId } from '../game'
+import type { GameState, PlayerId } from '../game/core'
 
 /**
  * 模式專屬的鎖定旗標:本機戰場傳入 AI 相關欄位,線上戰場傳入

@@ -9,7 +9,7 @@ import type {
   GameCard,
   InspectDeckRestDestination,
   PendingEffectOrderItem,
-} from '../../game'
+} from '../../game/core'
 import { CardEffectText, CardFace } from '../cards/CardVisuals'
 import {
   GuidedPhaseSteps,
