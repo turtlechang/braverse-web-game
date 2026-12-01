@@ -9,7 +9,7 @@
     "server:dev": "tsx watch server/src/index.ts",
     "server:start": "tsx server/src/index.ts",
     "server:typecheck": "tsc --noEmit -p server/tsconfig.json",
-    "typecheck": "tsc -b && npm run server:typecheck",
+    "typecheck": "tsc -b && tsc --noEmit -p tsconfig.test.json && npm run server:typecheck",
     "validate:cards": "tsx scripts/validate-cards.ts",
     "cards:audit:contracts": "tsx scripts/validate-card-contracts.ts",
     "cards:verify:bs10-bs11": "node scripts/verify-bs10-bs11.mjs",

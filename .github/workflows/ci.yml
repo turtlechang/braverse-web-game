@@ -8,9 +8,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  ci:
-    name: Test, Lint & Build
+  quality:
+    name: Validate, Typecheck, Lint & Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -23,13 +27,36 @@ jobs:
       - run: npm run validate:candidate
       - run: npm run check:card-pool
       - run: npm run typecheck
-      - run: npm test -- --maxWorkers=1
       - run: npm run lint
       - run: npm run build
       - run: npm run check:bundle
+      - run: npm run test:opencode
+
+  unit-tests:
+    name: Vitest Shard ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --maxWorkers=1 --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
-          name: ai-benchmark-issue-bundles
+          name: ai-benchmark-issue-bundles-shard-${{ matrix.shard }}
           path: test-results/ai-benchmark
           if-no-files-found: ignore
+
+  ci:
+    name: Test, Lint & Build
+    needs: [quality, unit-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "All CI checks passed."

@@ -68,15 +68,10 @@ export {
   placeHandCardOnHp,
 } from './effects'
 export {
-  createBlueActivateSkillDemoState,
-  createBlueInspectDeckDemoState,
-  createBlueOptionalCostAttackDemoState,
   createDemoGame,
   createDemoSetupGame,
-  createItemUsageDemoState,
-  createStageUsageDemoState,
-} from './demo'
-export type { DeckConfig } from './demo'
+} from './match-setup'
+export type { DeckConfig } from './match-setup'
 export {
   createSeededRandom,
   createSeededShuffle,

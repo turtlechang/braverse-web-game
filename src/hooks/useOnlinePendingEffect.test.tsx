@@ -4,11 +4,15 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  createItemUsageDemoState,
   applyGameCommand,
   type GameState,
 } from '../game'
-import { createBs12CarpetDemoState, createBs12KumihoDemoState, createCardCheckDemoState } from '../game/demo'
+import {
+  createBs12CarpetDemoState,
+  createBs12KumihoDemoState,
+  createCardCheckDemoState,
+  createItemUsageDemoState,
+} from '../game/demo'
 import { createSt1017To018TrapPreviewState } from '../game/st10-017-018-020-demo'
 import type { DispatchGameCommand } from './useBattleActions'
 import { useOnlinePendingEffect } from './useOnlinePendingEffect'

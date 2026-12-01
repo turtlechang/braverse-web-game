@@ -47,10 +47,11 @@ import { expandChooseOneSequence } from '../game'
 import type { DispatchGameCommand } from './useBattleActions'
 import type { PendingEffect } from '../components/effects/effectUiTypes'
 
-interface HpPileInfo {
-  title: string
-  cards: GameCard[]
-}
+import {
+  findPublicCardByInstanceId as findCardByInstanceId,
+  getUiEffectTargetSelector,
+  type HpPileInfo,
+} from './pendingEffectShared'
 
 type AbilityCostDraft = {
   sourceKind: 'cookie' | 'item' | 'stage'
@@ -73,85 +74,8 @@ type AbilityCostDraft = {
 
 const getTargetSelector = (
   effect: CardEffect | null,
-): EffectTargetSelector | null => {
-  if (!effect) return null
-  if (effect.kind === 'damage-all' && effect.sequential) {
-    return effect.target ?? null
-  }
-  if (effect.kind === 'gain-hp') {
-    return effect.target?.sourceOnly ? null : (effect.target ?? null)
-  }
-  if (effect.kind === 'field-to-trash' && effect.target.sourceOnly) {
-    return null
-  }
-  if (
-    effect.kind === 'break-to-battle' ||
-    effect.kind === 'support-to-battle' ||
-    effect.kind === 'trash-to-battle' ||
-    effect.kind === 'support-to-trash' ||
-    effect.kind === 'hand-to-break' ||
-    effect.kind === 'break-to-hand' ||
-    effect.kind === 'hand-to-hp' ||
-    effect.kind === 'rest-support' ||
-    effect.kind === 'prevent-support-active-next-phase' ||
-    effect.kind === 'support-to-hp' ||
-    effect.kind === 'cycle-hp' ||
-    effect.kind === 'rest-support-and-damage' ||
-    effect.kind === 'field-to-deck-bottom' ||
-    effect.kind === 'hand-to-battle' ||
-    effect.kind === 'opponent-trash-to-break' ||
-    effect.kind === 'trash-to-break' ||
-    effect.kind === 'trash-to-deck' ||
-    (effect.kind === 'set-active' && effect.selectable)
-  ) {
-    return null
-  }
-  if (isEffectUntargeted(effect)) return null
-  if (effect.kind === 'opponent-battle-to-trash') {
-    return {
-      side: 'opponent',
-      min: effect.min ?? 1,
-      max: 1,
-      ...(effect.maxLevel !== undefined ? { maxLevel: effect.maxLevel } : {}),
-      ...(effect.minLevel !== undefined ? { minLevel: effect.minLevel } : {}),
-      ...(effect.remainingHp !== undefined
-        ? { remainingHp: effect.remainingHp }
-        : {}),
-    }
-  }
-  return 'target' in effect ? (effect.target ?? null) : null
-}
-
-const findCardByInstanceId = (
-  game: GameState,
-  instanceId: string,
-): GameCard | undefined => {
-  for (const player of Object.values(game.players)) {
-    const battleCard = player.battleArea.find(
-      (cookie) => cookie.card.instanceId === instanceId,
-    )?.card
-    if (battleCard) return battleCard
-    const handCard = player.hand.find((card) => card.instanceId === instanceId)
-    if (handCard) return handCard
-    const supportCard = player.supportArea.find(
-      (support) => support.card.instanceId === instanceId,
-    )?.card
-    if (supportCard) return supportCard
-    const discardCard = player.discardPile.find(
-      (card) => card.instanceId === instanceId,
-    )
-    if (discardCard) return discardCard
-    const breakCard = player.breakArea.find(
-      (card) => card.instanceId === instanceId,
-    )
-    if (breakCard) return breakCard
-    if (player.stage?.card.instanceId === instanceId) return player.stage.card
-  }
-  // A public effect source can enter a hidden deck during Refresh. Its
-  // already public command receipt preserves identity without inspecting
-  // private deck cards.
-  return game.commandLog?.slice().reverse().find(entry => entry.card?.instanceId === instanceId)?.card
-}
+): EffectTargetSelector | null =>
+  getUiEffectTargetSelector(effect, { mode: 'online' })
 
 /**
  * 線上對戰版的技能/道具/場景卡效果解析。與本地 usePendingEffect 的差異:

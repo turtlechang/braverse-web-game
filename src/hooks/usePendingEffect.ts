@@ -70,26 +70,11 @@ import { describeEffectResult } from '../components/effects/effectUiUtils'
 import type { PendingEffect } from '../components/effects/effectUiTypes'
 import type { DispatchGameCommand } from './useBattleActions'
 
-interface HpPileInfo {
-  title: string
-  cards: GameCard[]
-}
-
-const findCardInPlayerZones = (
-  player: GameState['players'][PlayerId],
-  instanceId: string,
-): GameCard | undefined => {
-  const cards: GameCard[] = [
-    ...player.battleArea.map((cookie) => cookie.card),
-    ...player.hand,
-    ...player.breakArea,
-    ...player.discardPile,
-    ...player.supportArea.map((support) => support.card),
-    ...(player.stage ? [player.stage.card] : []),
-    ...player.deck,
-  ]
-  return cards.find((card) => card.instanceId === instanceId)
-}
+import {
+  findCardInPlayerZones,
+  getUiEffectTargetSelector,
+  type HpPileInfo,
+} from './pendingEffectShared'
 
 export function usePendingEffect(params: {
   game: GameState
@@ -249,64 +234,12 @@ export function usePendingEffect(params: {
     }
   }, [game, pendingEffect, currentEffect])
   const currentTargetSelector: EffectTargetSelector | null =
-    selectionEffect?.kind === 'opponent-break-to-trash-then-battle-to-break'
-      ? {
-          side: 'opponent',
-          min: game.pendingAbilityEffect?.pendingOpponentBreakToTrashThenBattleToBreak
-            ? 0
-            : 1,
-          max: 1,
-        }
-      : selectionEffect?.kind === 'damage-all' && selectionEffect.sequential
-      ? selectionEffect.target ?? null
-      : selectionEffect?.kind === 'gain-hp'
-      ? selectionEffect.target?.sourceOnly ||
-        selectionEffect.target?.previousEffectTargetOnly
-        ? null
-        : selectionEffect.target ?? null
-      : selectionEffect?.kind === 'field-to-trash' &&
-        selectionEffect.target.sourceOnly
-      ? null
-      : selectionEffect && !isEffectUntargeted(selectionEffect)
-        ? selectionEffect.kind === 'opponent-battle-to-trash'
-          ? {
-              side: 'opponent',
-              min: selectionEffect.min ?? 1,
-              max: 1,
-              ...(selectionEffect.maxLevel !== undefined
-                ? { maxLevel: selectionEffect.maxLevel }
-                : {}),
-              ...(selectionEffect.minLevel !== undefined
-                ? { minLevel: selectionEffect.minLevel }
-                : {}),
-              ...(selectionEffect.remainingHp !== undefined
-                ? { remainingHp: selectionEffect.remainingHp }
-                : {}),
-            }
-          : selectionEffect.kind === 'break-to-trash' ||
-          selectionEffect.kind === 'trash-to-break' ||
-          selectionEffect.kind === 'support-to-trash' ||
-          selectionEffect.kind === 'support-to-hand' ||
-          selectionEffect.kind === 'hand-to-support' ||
-          selectionEffect.kind === 'trash-to-battle' ||
-          selectionEffect.kind === 'trash-to-support' ||
-          selectionEffect.kind === 'trash-to-hand' ||
-          selectionEffect.kind === 'trash-to-deck' ||
-          selectionEffect.kind === 'flip-to-support' ||
-          selectionEffect.kind === 'hand-to-battle' ||
-          selectionEffect.kind === 'opponent-trash-to-break' ||
-          selectionEffect.kind === 'rest-support' ||
-          selectionEffect.kind === 'hand-to-hp' ||
-          selectionEffect.kind === 'support-to-hp' ||
-          selectionEffect.kind === 'cycle-hp' ||
-          selectionEffect.kind === 'rest-support-and-damage' ||
-          selectionEffect.kind === 'field-to-deck-bottom' ||
-          selectionEffect.kind === 'inspect-deck' ||
-          selectionEffect.kind === 'optional-cost-attack' ||
-          selectionEffect.kind === 'disable-block'
-          ? null
-          : ('target' in selectionEffect ? selectionEffect.target ?? null : null)
-        : null
+    getUiEffectTargetSelector(selectionEffect, {
+      mode: 'local',
+      hasPendingOpponentBreakToTrashThenBattleToBreak: Boolean(
+        game.pendingAbilityEffect?.pendingOpponentBreakToTrashThenBattleToBreak,
+      ),
+    })
 
   // P3 bridge: use the same shadow descriptor that pending modals, online
   // effects, and AI consume. The existing arrays below remain the UI fallback

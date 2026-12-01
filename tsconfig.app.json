@@ -12,11 +12,27 @@
     "forceConsistentCasingInFileNames": true,
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "types": ["vite/client", "node"],
+    "types": ["vite/client"],
     "resolveJsonModule": true,
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/**/*.spec.ts",
+    "src/**/*.spec.tsx",
+    "src/**/*.test-helpers.ts",
+    "src/**/*-test-helpers.ts",
+    "src/game/test-helpers/**",
+    "src/game/ai/fixtures/**",
+    "src/game/fixtures/**",
+    "src/cards/contracts/ledger.ts",
+    "src/cards/contracts/index.ts",
+    "src/cards/contracts/compiler.ts",
+    "src/cards/contracts/migration.ts",
+    "src/cards/contracts/green-promo-contract.ts"
+  ]
 }

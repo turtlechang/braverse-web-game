@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyGameCommand, createItemUsageDemoState, type GameState } from '.'
+import { applyGameCommand, type GameState } from '.'
+import { createItemUsageDemoState } from './demo'
 
 describe('guided ability begin commands', () => {
   it('can pay and resolve the first effect in one final confirmation', () => {

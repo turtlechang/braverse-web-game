@@ -1,5 +1,6 @@
 /// @vitest-environment jsdom
 
+import '../game/test-state-runtime'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'

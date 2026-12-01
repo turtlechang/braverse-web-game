@@ -29,6 +29,21 @@ const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : '發生未知錯誤。'
 
 const INVALID_CLIENT_MESSAGE_REASON = '用戶端訊息格式無效。'
+const RATE_LIMIT_EXCEEDED_REASON = '操作過於頻繁，請稍後再試。'
+
+const DEFAULT_MAX_MESSAGES_PER_WINDOW = 120
+const DEFAULT_RATE_LIMIT_WINDOW_MS = 10_000
+
+export interface ConnectionManagerOptions {
+  maxMessagesPerWindow?: number
+  rateLimitWindowMs?: number
+  now?: () => number
+}
+
+interface RateLimitState {
+  windowStart: number
+  count: number
+}
 
 const opponentOf = (playerId: PlayerId): PlayerId =>
   playerId === 'player-one' ? 'player-two' : 'player-one'
@@ -39,16 +54,74 @@ const opponentOf = (playerId: PlayerId): PlayerId =>
  */
 export class ConnectionManager {
   private connections = new Map<SocketLike, ConnectionInfo>()
+  private rateLimits = new WeakMap<SocketLike, RateLimitState>()
+  private readonly maxMessagesPerWindow: number
+  private readonly rateLimitWindowMs: number
+  private readonly now: () => number
 
-  constructor(private readonly store: RoomStore) {}
+  constructor(
+    private readonly store: RoomStore,
+    options: ConnectionManagerOptions = {},
+  ) {
+    this.maxMessagesPerWindow =
+      options.maxMessagesPerWindow ?? DEFAULT_MAX_MESSAGES_PER_WINDOW
+    this.rateLimitWindowMs =
+      options.rateLimitWindowMs ?? DEFAULT_RATE_LIMIT_WINDOW_MS
+    this.now = options.now ?? (() => Date.now())
+  }
 
   private send(socket: SocketLike, message: ServerMessage): void {
-    socket.send(JSON.stringify(message))
+    try {
+      socket.send(JSON.stringify(message))
+    } catch {
+      // Ignore send errors on half-closed or already-closed sockets.
+    }
   }
 
   private sendToSlot(room: Room, playerId: PlayerId, message: ServerMessage): void {
     const slot = playerId === 'player-one' ? room.playerOne : room.playerTwo
-    slot?.send(JSON.stringify(message))
+    if (!slot) return
+    try {
+      slot.send(JSON.stringify(message))
+    } catch {
+      // Ignore send errors on half-closed or already-closed sockets.
+    }
+  }
+
+  private isRateLimited(socket: SocketLike): boolean {
+    const current = this.now()
+    const state = this.rateLimits.get(socket)
+    if (!state || current - state.windowStart >= this.rateLimitWindowMs) {
+      this.rateLimits.set(socket, { windowStart: current, count: 1 })
+      return false
+    }
+    state.count += 1
+    return state.count > this.maxMessagesPerWindow
+  }
+
+  pruneIdleRooms(): number {
+    const pruned = this.store.pruneExpiredRooms()
+    if (pruned.length === 0) return 0
+
+    const prunedCodes = new Set(pruned.map((room) => room.code))
+    for (const [socket, info] of this.connections.entries()) {
+      if (prunedCodes.has(info.code)) {
+        this.connections.delete(socket)
+      }
+    }
+    for (const room of pruned) {
+      this.sendToSlot(room, 'player-one', {
+        type: 'match-ended',
+        reason: 'opponent-disconnected',
+      })
+      if (room.playerTwo) {
+        this.sendToSlot(room, 'player-two', {
+          type: 'match-ended',
+          reason: 'opponent-disconnected',
+        })
+      }
+    }
+    return pruned.length
   }
 
   private sendOpeningUpdate(room: Room): void {
@@ -92,6 +165,21 @@ export class ConnectionManager {
   }
 
   handleMessage(socket: SocketLike, raw: string): void {
+    if (this.isRateLimited(socket)) {
+      if (this.connections.has(socket)) {
+        this.send(socket, {
+          type: 'command-rejected',
+          reason: RATE_LIMIT_EXCEEDED_REASON,
+        })
+      } else {
+        this.send(socket, {
+          type: 'room-join-error',
+          reason: RATE_LIMIT_EXCEEDED_REASON,
+        })
+      }
+      return
+    }
+
     let parsed: unknown
     try {
       parsed = JSON.parse(raw)
@@ -164,6 +252,10 @@ export class ConnectionManager {
     deck: CustomDeck,
     playerName: string,
   ): void {
+    // 防止同條連線重複建房時覆蓋映射而洩漏舊房間
+    if (this.connections.has(socket)) {
+      this.handleDisconnect(socket)
+    }
     try {
       const room = this.store.createRoom(
         deck,
@@ -183,6 +275,10 @@ export class ConnectionManager {
     deck: CustomDeck,
     playerName: string,
   ): void {
+    // 防止同條連線已加入其他房間時覆蓋映射而洩漏舊房間
+    if (this.connections.has(socket)) {
+      this.handleDisconnect(socket)
+    }
     let room: Room
     try {
       room = this.store.joinRoom(

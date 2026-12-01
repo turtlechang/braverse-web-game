@@ -67,6 +67,8 @@ export interface Room {
   /** Candidate rooms are explicitly partitioned from Standard rooms. */
   environment: RoomEnvironment
   status: RoomStatus
+  createdAt: number
+  lastActivityAt: number
   playerOne: RoomSlot
   playerTwo: RoomSlot | null
   state: GameState | null
@@ -78,9 +80,58 @@ export interface Room {
 
 export class RoomNotFoundError extends Error {}
 export class RoomNotJoinableError extends Error {}
+export class RoomCapacityError extends Error {}
+
+export interface RoomStoreOptions {
+  maxRooms?: number
+  waitingRoomTtlMs?: number
+  activeRoomIdleTtlMs?: number
+  now?: () => number
+}
+
+const DEFAULT_MAX_ROOMS = 500
+const DEFAULT_WAITING_ROOM_TTL_MS = 15 * 60 * 1000
+const DEFAULT_ACTIVE_ROOM_IDLE_TTL_MS = 60 * 60 * 1000
 
 export class RoomStore {
   private rooms = new Map<string, Room>()
+  private readonly maxRooms: number
+  private readonly waitingRoomTtlMs: number
+  private readonly activeRoomIdleTtlMs: number
+  private readonly now: () => number
+
+  constructor(options: RoomStoreOptions = {}) {
+    this.maxRooms = options.maxRooms ?? DEFAULT_MAX_ROOMS
+    this.waitingRoomTtlMs =
+      options.waitingRoomTtlMs ?? DEFAULT_WAITING_ROOM_TTL_MS
+    this.activeRoomIdleTtlMs =
+      options.activeRoomIdleTtlMs ?? DEFAULT_ACTIVE_ROOM_IDLE_TTL_MS
+    this.now = options.now ?? (() => Date.now())
+  }
+
+  get roomCount(): number {
+    return this.rooms.size
+  }
+
+  touchRoom(room: Room): void {
+    room.lastActivityAt = this.now()
+  }
+
+  pruneExpiredRooms(): Room[] {
+    const current = this.now()
+    const pruned: Room[] = []
+    for (const [code, room] of this.rooms.entries()) {
+      const ttl =
+        room.status === 'waiting'
+          ? this.waitingRoomTtlMs
+          : this.activeRoomIdleTtlMs
+      if (current - room.lastActivityAt >= ttl) {
+        this.rooms.delete(code)
+        pruned.push(room)
+      }
+    }
+    return pruned
+  }
 
   private generateCode(): string {
     let code: string
@@ -113,16 +164,23 @@ export class RoomStore {
     send: (data: string) => void,
     playerName = 'Player One',
   ): Room {
+    this.pruneExpiredRooms()
+    if (this.rooms.size >= this.maxRooms) {
+      throw new RoomCapacityError('伺服器目前房間數量已達上限，請稍後再試。')
+    }
     this.validateDeckForEnvironment(deck)
     if (!isValidOnlinePlayerName(playerName)) {
       throw new GameRuleError('玩家名稱必須為 1 至 20 個字元。')
     }
 
     const code = this.generateCode()
+    const timestamp = this.now()
     const room: Room = {
       code,
       environment: this.environmentFor(deck),
       status: 'waiting',
+      createdAt: timestamp,
+      lastActivityAt: timestamp,
       playerOne: {
         playerId: 'player-one',
         playerName: playerName.trim(),
@@ -191,6 +249,7 @@ export class RoomStore {
       forcedPlayerId: null,
       startingCookieSelections: {},
     }
+    this.touchRoom(room)
 
     return room
   }
@@ -449,22 +508,24 @@ export class RoomStore {
     switch (action.kind) {
       case 'rps':
         this.submitRpsChoice(room, playerId, action.choice)
-        return
+        break
       case 'choose-order':
         this.submitTurnOrder(room, playerId, action.goFirst)
-        return
+        break
       case 'mulligan':
         this.submitMulligan(room, playerId, action.replaceAll)
-        return
+        break
       case 'force-mulligan':
         this.submitForcedMulligan(room, playerId)
-        return
+        break
       case 'mulligan-compensation':
         this.submitMulliganCompensation(room, playerId, action.draw)
-        return
+        break
       case 'starting-cookie':
         this.submitStartingCookie(room, playerId, action.instanceId)
+        break
     }
+    this.touchRoom(room)
   }
 
   /**
@@ -486,6 +547,7 @@ export class RoomStore {
     }
     const nextState = applyGameCommand(room.state, command, { shuffle: serverShuffle })
     room.state = nextState
+    this.touchRoom(room)
     return nextState
   }
 
@@ -545,6 +607,7 @@ export class RoomStore {
     } as PublicIntent
 
     room.publicIntents[playerId] = intent
+    this.touchRoom(room)
     return intent
   }
 
@@ -559,6 +622,7 @@ export class RoomStore {
     delete room.publicIntents[playerId]
     room.publicIntentSequences[playerId] =
       (room.publicIntentSequences[playerId] ?? current.sequence) + 1
+    this.touchRoom(room)
     return true
   }
 }
@@ -566,7 +630,8 @@ export class RoomStore {
 const opponentOf = (playerId: PlayerId): PlayerId =>
   playerId === 'player-one' ? 'player-two' : 'player-one'
 
-export const createRoomStore = (): RoomStore => new RoomStore()
+export const createRoomStore = (options?: RoomStoreOptions): RoomStore =>
+  new RoomStore(options)
 
 export const maskedStateFor = (
   room: Room,
