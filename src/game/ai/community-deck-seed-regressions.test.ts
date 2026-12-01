@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyGameCommand,
   getActingPlayerId,
   getAttackDamageAgainst,
   createCustomDeckMatch,
@@ -8,10 +9,27 @@ import {
   selectEnergyPayment,
   takeAiStep,
   type AiStrategyMemory,
+  type GameCommand,
+  type GameState,
   type SwissRosterDeck,
 } from '..'
 import { BS12_DECK_PRESETS } from '../bs12-deck-recipes'
 import { COMMUNITY_DECK_PRESETS, type CommunityDeckChoice } from '../community-deck-recipes'
+import blueRescue from './fixtures/bs6-085-rescue-204500000.json'
+import frozenSeedParents from './fixtures/purple-item-and-windmill-parents.json'
+
+const restoreBlueRescue = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(restoreBlueRescue)
+  if (!value || typeof value !== 'object') return value
+  const record = value as Record<string, unknown>
+  if (typeof record.cardRef === 'string') {
+    const definitions = blueRescue.cardDefinitions as Record<string, Record<string, unknown>>
+    const definition = definitions[record.cardRef]
+    if (!definition) throw new Error(`Missing original rescue card ${record.cardRef}`)
+    return { ...structuredClone(definition), instanceId: record.instanceId }
+  }
+  return Object.fromEntries(Object.entries(record).map(([key, child]) => [key, restoreBlueRescue(child)]))
+}
 
 const communityColors = {
   'cookierift-801': 'green',
@@ -66,82 +84,71 @@ const blackArenaDeck: SwissRosterDeck = {
   updatedAt: '2026-10-09',
 }
 
+const replayFrozenSeed = (seed: number, left: SwissRosterDeck) => {
+  const fixture = frozenSeedParents.find(game => game.seed === seed)
+  if (!fixture) throw new Error(`Missing frozen command history for seed ${seed}`)
+  let state = createCustomDeckMatch(seed, left, communityDeck('cookierift-1151'), 'player-one')
+  let stepIndex = 0
+  return fixture.checkpoints.map(checkpoint => {
+    while (stepIndex < checkpoint.stepCount) {
+      const { commands, shuffleSeed } = fixture.steps[stepIndex++]!
+      for (const command of commands as GameCommand[]) state = applyGameCommand(state, command, { shuffleSeed })
+    }
+    expect(getActingPlayerId(state)).toBe(checkpoint.actor)
+    return { state, memory: checkpoint.memory as AiStrategyMemory }
+  })
+}
+
 describe('AI community-deck benchmark failure seeds', () => {
   it('keeps BS10-119 when its Refresh condition is false and its equip Then cannot be paid', () => {
     const seed = 206043600
-    let state = createCustomDeckMatch(
-      seed,
-      blackArenaDeck,
-      communityDeck('cookierift-1151'),
-      'player-one',
+    const [{ state, memory }] = replayFrozenSeed(seed, blackArenaDeck)
+    const actor = getActingPlayerId(state)
+    expect(actor).toBe('player-two')
+    expect(state.turnNumber).toBe(12)
+    expect(state.phase).toBe('main')
+    const player = state.players[actor]
+    const item = player.hand.find(card => card.id === 'BS10-119')
+    expect(item?.item).toBeDefined()
+    if (!item?.item) throw new Error('Expected printed BS10-119 in the real #1151 hand')
+    const gatedDamage = item.item.effects.find(effect =>
+      effect.kind === 'damage' && effect.condition?.kind === 'refreshed-during-game',
     )
-    const memories: Partial<Record<'player-one' | 'player-two', AiStrategyMemory>> = {}
+    expect(gatedDamage?.kind).toBe('damage')
+    if (gatedDamage?.kind !== 'damage') throw new Error('Expected Refresh-gated printed damage')
+    expect(isEffectConditionMet(state, {
+      sourcePlayerId: actor,
+      sourceInstanceId: item.instanceId,
+    }, gatedDamage)).toBe(false)
 
-    for (let index = 0; index <= 163; index += 1) {
-      const actor = getActingPlayerId(state)
-      if (index === 163) {
-        expect(actor).toBe('player-two')
-        expect(state.turnNumber).toBe(12)
-        expect(state.phase).toBe('main')
-        const player = state.players[actor]
-        const item = player.hand.find(card => card.id === 'BS10-119')
-        expect(item?.item).toBeDefined()
-        if (!item?.item) throw new Error('Expected printed BS10-119 in the real #1151 hand')
-        const gatedDamage = item.item.effects.find(effect =>
-          effect.kind === 'damage' && effect.condition?.kind === 'refreshed-during-game',
-        )
-        expect(gatedDamage?.kind).toBe('damage')
-        if (gatedDamage?.kind !== 'damage') throw new Error('Expected Refresh-gated printed damage')
-        expect(isEffectConditionMet(state, {
-          sourcePlayerId: actor,
-          sourceInstanceId: item.instanceId,
-        }, gatedDamage)).toBe(false)
-
-        const optionalEquip = item.item.effects.find(effect => effect.kind === 'optional-cost-attack')
-        expect(optionalEquip?.kind).toBe('optional-cost-attack')
-        if (optionalEquip?.kind !== 'optional-cost-attack') {
-          throw new Error('Expected printed optional equip Then')
-        }
-        const readySupports = player.supportArea.filter(support => !support.rested)
-        expect(readySupports).toHaveLength(1)
-        const itemPaymentIds = selectEnergyPayment(item.item.cost.energy ?? item.item.cost, player.supportArea)
-        expect(itemPaymentIds).not.toBeNull()
-        if (!itemPaymentIds) throw new Error('Expected the printed item cost to be payable')
-        const supportsAfterItemPayment = player.supportArea.filter(support =>
-          !itemPaymentIds.includes(support.card.instanceId),
-        )
-        expect(selectEnergyPayment(optionalEquip.cost.energy ?? optionalEquip.cost, supportsAfterItemPayment))
-          .toBeNull()
-        expect(player.battleArea.some(cookie => cookie.card.id === 'BS10-122')).toBe(false)
-
-        const next = takeAiStep(state, actor, {
-          level: 5,
-          seed,
-          searchNow: () => 0,
-          memory: memories[actor],
-        })
-        const itemCommand = next.state.commandLog
-          ?.slice(state.commandLog?.length ?? 0)
-          .find(entry => entry.commandKind === 'play-item')?.payload
-        expect(itemCommand?.kind).not.toBe('play-item')
-        expect(next.state.players[actor].hand.some(card => card.instanceId === item.instanceId)).toBe(true)
-        return
-      }
-
-      const next = takeAiStep(state, actor, {
-        level: 5,
-        seed,
-        searchNow: () => 0,
-        memory: memories[actor],
-      })
-      if (next.action === 'error' || next.state === state) {
-        throw new Error(next.error ?? `No progress before Light of Silence decision: ${next.description}`)
-      }
-      if (next.reason?.strategyMemory) memories[actor] = next.reason.strategyMemory
-      state = next.state
+    const optionalEquip = item.item.effects.find(effect => effect.kind === 'optional-cost-attack')
+    expect(optionalEquip?.kind).toBe('optional-cost-attack')
+    if (optionalEquip?.kind !== 'optional-cost-attack') {
+      throw new Error('Expected printed optional equip Then')
     }
+    const readySupports = player.supportArea.filter(support => !support.rested)
+    expect(readySupports).toHaveLength(1)
+    const itemPaymentIds = selectEnergyPayment(item.item.cost.energy ?? item.item.cost, player.supportArea)
+    expect(itemPaymentIds).not.toBeNull()
+    if (!itemPaymentIds) throw new Error('Expected the printed item cost to be payable')
+    const supportsAfterItemPayment = player.supportArea.filter(support =>
+      !itemPaymentIds.includes(support.card.instanceId),
+    )
+    expect(selectEnergyPayment(optionalEquip.cost.energy ?? optionalEquip.cost, supportsAfterItemPayment))
+      .toBeNull()
+    expect(player.battleArea.some(cookie => cookie.card.id === 'BS10-122')).toBe(false)
 
-    throw new Error('The original #1151 seed did not reach the Light of Silence decision')
+    const next = takeAiStep(state, actor, {
+      level: 5,
+      seed,
+      searchNow: () => 0,
+      memory,
+    })
+    const itemCommand = next.state.commandLog
+      ?.slice(state.commandLog?.length ?? 0)
+      .find(entry => entry.commandKind === 'play-item')?.payload
+    expect(itemCommand?.kind).not.toBe('play-item')
+    expect(next.state.players[actor].hand.some(card => card.instanceId === item.instanceId)).toBe(true)
   }, 30000)
 
   it('uses ST3-019 on the original terminal-loss seed instead of conceding the last Cookie', () => {
@@ -203,16 +210,9 @@ describe('AI community-deck benchmark failure seeds', () => {
 
   it('uses Cookie Windmill only when its attack reduction prevents the current knockout', () => {
     const seed = 204512101
-    let state = createCustomDeckMatch(
-      seed,
-      greenArenaDeck,
-      communityDeck('cookierift-1151'),
-      'player-one',
-    )
-    const memories: Partial<Record<'player-one' | 'player-two', AiStrategyMemory>> = {}
     let skippedIneffectiveWindmill = false
 
-    for (let index = 0; index < 500 && state.status !== 'finished'; index += 1) {
+    for (const { state, memory } of replayFrozenSeed(seed, greenArenaDeck)) {
       const actor = getActingPlayerId(state)
       const battle = state.pendingBattle
       const windmill = state.players['player-one'].hand.find(card => card.id === 'BS7-064')
@@ -254,15 +254,13 @@ describe('AI community-deck benchmark failure seeds', () => {
             level: 5,
             seed,
             searchNow: () => 0,
-            memory: memories[actor],
+            memory,
           })
           const command = next.state.commandLog
             ?.slice(state.commandLog?.length ?? 0)
             .find(entry => entry.commandKind === 'play-trap' || entry.commandKind === 'skip-trap')
           expect(command?.commandKind).toBe('skip-trap')
           expect(next.state.players['player-one'].hand).toContainEqual(windmill)
-          if (next.reason?.strategyMemory) memories[actor] = next.reason.strategyMemory
-          state = next.state
           skippedIneffectiveWindmill = true
           continue
         }
@@ -282,7 +280,7 @@ describe('AI community-deck benchmark failure seeds', () => {
             level: 5,
             seed,
             searchNow: () => 0,
-            memory: memories[actor],
+            memory,
           })
           const command = next.state.commandLog
             ?.slice(state.commandLog?.length ?? 0)
@@ -304,29 +302,35 @@ describe('AI community-deck benchmark failure seeds', () => {
           return
         }
       }
-
-      const next = takeAiStep(state, actor, {
-        level: 5,
-        seed,
-        searchNow: () => 0,
-        memory: memories[actor],
-      })
-      if (next.action === 'error' || next.state === state) {
-        throw new Error(next.error ?? `No progress before Cookie Windmill: ${next.description}`)
-      }
-      if (next.reason?.strategyMemory) memories[actor] = next.reason.strategyMemory
-      state = next.state
     }
 
     throw new Error('The original seed did not reach both Cookie Windmill decisions')
   }, 30000)
 
+  it.each([
+    [206043600, blackArenaDeck],
+    [204512101, greenArenaDeck],
+  ] as const)('completes original seed %i with the current strategy', (seed, deck) => {
+    const state = createCustomDeckMatch(seed, deck, communityDeck('cookierift-1151'), 'player-one')
+    const result = simulateAiMatchDetailed(state, 500, {
+      levels: { 'player-one': 5, 'player-two': 5 }, seed, searchNow: () => 0,
+    })
+    expect(result.error, result.logs.join('\n')).toBeNull()
+    expect(result.behavior.invalidActionCount).toBe(0)
+    expect(result.stuck).toBe(false)
+    expect(result.state.status).toBe('finished')
+  }, 30000)
+
   it('pays BS6-085 when its discard condition lets the trap save BS7-067', () => {
     const seed = 204500000
-    let state = createCustomDeckMatch(seed, blueArenaDeck, blueArenaDeck, 'player-one')
-    const memories: Partial<Record<'player-one' | 'player-two', AiStrategyMemory>> = {}
+    // Preserve the exact original rescue input. A valid policy improvement can
+    // change the seed's earlier moves; that must not erase this trap invariant.
+    let state = restoreBlueRescue(blueRescue.state) as GameState
+    const memories: Partial<Record<'player-one' | 'player-two', AiStrategyMemory>> = {
+      'player-two': restoreBlueRescue(blueRescue.memory) as AiStrategyMemory,
+    }
 
-    for (let index = 0; index < 140; index += 1) {
+    for (let index = blueRescue.provenance.index; index < 140; index += 1) {
       const actor = getActingPlayerId(state)
       const battle = state.pendingBattle
       const defender = battle?.stage === 'trap' && battle.defenderPlayerId === actor
@@ -397,6 +401,19 @@ describe('AI community-deck benchmark failure seeds', () => {
     }
 
     throw new Error('The original seed did not reach the BS6-085 rescue decision')
+  }, 30000)
+
+  it('still completes the original BS6-085 blue mirror seed after its earlier policy path changes', () => {
+    const seed = 204500000
+    const result = simulateAiMatchDetailed(
+      createCustomDeckMatch(seed, blueArenaDeck, blueArenaDeck, 'player-one'),
+      500,
+      { levels: { 'player-one': 5, 'player-two': 5 }, seed, searchNow: () => 0 },
+    )
+    expect(result.error, result.logs.join('\n')).toBeNull()
+    expect(result.behavior.invalidActionCount).toBe(0)
+    expect(result.stuck).toBe(false)
+    expect(result.state.status).toBe('finished')
   }, 30000)
 
   it('continues the defender FLIP while the attacker owns a queued FLIP continuation', () => {

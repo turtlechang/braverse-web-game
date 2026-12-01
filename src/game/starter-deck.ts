@@ -164,7 +164,7 @@ export type DeckChoice = BuiltInDeckChoice | 'custom'
 
 /**
  * Lv.5 離線校準使用的正式代表牌組全集。能力素材仍由完整 runtime
- * card pool 提供；這份清單負責讓對局矩陣橫跨 Starter 與 BS2–BS7。
+ * card pool 提供；這份清單涵蓋 Starter、各系列及已收錄的社群／賽事構築。
  */
 export const ALL_AI_TRAINING_DECK_CHOICES = [
   'red',
@@ -184,6 +184,30 @@ export const ALL_AI_TRAINING_DECK_CHOICES = [
   ...BS6_COMPETITIVE_AI_PRESET_DECK_CHOICES,
   ...BS7_ARENA_AI_PRESET_DECK_CHOICES,
   ...BS9_AI_PRESET_DECK_CHOICES,
+  'bs12-red-arena',
+  'bs12-blue-arena',
+  'bs12-purple-arena',
+  'bs12-black-arena',
+  'bs12-green-arena',
+  'bs12-yellow-arena',
+  'cookierift-83',
+  'cookierift-793',
+  'cookierift-1259',
+  'cookierift-1295',
+  'cookierift-921',
+  'cookierift-1001',
+  'cookierift-1248',
+  'cookierift-568',
+  'cookierift-1127',
+  'cookierift-1151',
+  'cookierift-16',
+  'cookierift-506',
+  'cookierift-1207',
+  'cookierift-1290',
+  'cookierift-67',
+  'tournament-20261025-eutene',
+  'tournament-20261025-teacatchi',
+  'tournament-20261025-purple-finalist',
 ] as const satisfies readonly BuiltInDeckChoice[]
 
 export interface StarterDeckEntry {
@@ -741,6 +765,10 @@ export const OFFICIAL_DECK_RECIPES: Record<BuiltInDeckChoice, StarterDeckEntry[]
   'cookierift-1290': COMMUNITY_DECK_PRESETS['cookierift-1290'].entries,
   'cookierift-1291': COMMUNITY_DECK_PRESETS['cookierift-1291'].entries,
   'cookierift-1295': COMMUNITY_DECK_PRESETS['cookierift-1295'].entries,
+  'tournament-20261025-nightowl': COMMUNITY_DECK_PRESETS['tournament-20261025-nightowl'].entries,
+  'tournament-20261025-eutene': COMMUNITY_DECK_PRESETS['tournament-20261025-eutene'].entries,
+  'tournament-20261025-teacatchi': COMMUNITY_DECK_PRESETS['tournament-20261025-teacatchi'].entries,
+  'tournament-20261025-purple-finalist': COMMUNITY_DECK_PRESETS['tournament-20261025-purple-finalist'].entries,
   'bs12-blue-arena': BS12_DECK_PRESETS['bs12-blue-arena'].entries,
   'bs12-green-arena': BS12_DECK_PRESETS['bs12-green-arena'].entries,
   'bs12-yellow-arena': BS12_DECK_PRESETS['bs12-yellow-arena'].entries,
@@ -1203,6 +1231,10 @@ export const DECK_CREATORS: Record<
   'cookierift-1290': playerId => createOfficialStarterDeckFromRecipe(playerId, COMMUNITY_DECK_PRESETS['cookierift-1290'].entries, []),
   'cookierift-1291': playerId => createOfficialStarterDeckFromRecipe(playerId, COMMUNITY_DECK_PRESETS['cookierift-1291'].entries, []),
   'cookierift-1295': playerId => createOfficialStarterDeckFromRecipe(playerId, COMMUNITY_DECK_PRESETS['cookierift-1295'].entries, []),
+  'tournament-20261025-nightowl': playerId => createOfficialStarterDeckFromRecipe(playerId, COMMUNITY_DECK_PRESETS['tournament-20261025-nightowl'].entries, []),
+  'tournament-20261025-eutene': playerId => createOfficialStarterDeckFromRecipe(playerId, COMMUNITY_DECK_PRESETS['tournament-20261025-eutene'].entries, []),
+  'tournament-20261025-teacatchi': playerId => createOfficialStarterDeckFromRecipe(playerId, COMMUNITY_DECK_PRESETS['tournament-20261025-teacatchi'].entries, []),
+  'tournament-20261025-purple-finalist': playerId => createOfficialStarterDeckFromRecipe(playerId, COMMUNITY_DECK_PRESETS['tournament-20261025-purple-finalist'].entries, []),
   'bs12-blue-arena': (playerId) =>
     createOfficialStarterDeckFromRecipe(playerId, BS12_DECK_PRESETS['bs12-blue-arena'].entries, []),
   'bs12-green-arena': (playerId) =>

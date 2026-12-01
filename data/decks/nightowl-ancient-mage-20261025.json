@@ -1,0 +1,211 @@
+{
+  "id": "tournament-20261025-nightowl",
+  "name": "祖墳燃燒大法師（夜貓｜2026 S3 Final 四強）",
+  "color": "multi",
+  "format": "standard",
+  "author": "夜貓",
+  "sourceUrl": "/reference/decks/nightowl-20261025.jpg",
+  "source": {
+    "kind": "user-provided-deck-image",
+    "filename": "15244.jpg",
+    "sha256": "74b17572cc04728f301e90ff809b297d0a699f0423b43c3f40ce190ebdf17cc7",
+    "event": {
+      "date": "2026-10-25",
+      "name": "Brave League 2026 S3 Final",
+      "players": 34,
+      "location": "台北矽谷國際會議中心",
+      "swissPlace": 6,
+      "finalPlacement": "top-4",
+      "rounds": [
+        {
+          "stage": "swiss",
+          "round": 1,
+          "result": "bye",
+          "note": "輪空券"
+        },
+        {
+          "stage": "swiss",
+          "round": 2,
+          "opponent": "妖精古樹黃",
+          "result": "loss"
+        },
+        {
+          "stage": "swiss",
+          "round": 3,
+          "opponent": "妖精古樹黃",
+          "result": "win"
+        },
+        {
+          "stage": "swiss",
+          "round": 4,
+          "opponent": "妖精古樹黃",
+          "result": "win"
+        },
+        {
+          "stage": "swiss",
+          "round": 5,
+          "opponent": "競技場綠",
+          "result": "win"
+        },
+        {
+          "stage": "top-8",
+          "result": "bye",
+          "note": "對手未通過安檢"
+        },
+        {
+          "stage": "top-4",
+          "opponent": "競技場黃",
+          "result": "loss"
+        }
+      ],
+      "playedWins": 3,
+      "playedLosses": 2,
+      "byes": 2
+    },
+    "artPolicy": "The supplied image is preserved as provenance. Playable entries use verified canonical card numbers in the current formal pool."
+  },
+  "entries": [
+    {
+      "cardNumber": "BS1-007",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS1-057",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS10-093",
+      "count": 4
+    },
+    {
+      "cardNumber": "BS2-025",
+      "count": 4
+    },
+    {
+      "cardNumber": "BS2-035",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS2-053",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS3-063",
+      "count": 3
+    },
+    {
+      "cardNumber": "BS3-088",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS3-100",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS9-017",
+      "count": 2
+    },
+    {
+      "cardNumber": "BS9-065",
+      "count": 2
+    },
+    {
+      "cardNumber": "BS9-078",
+      "count": 2
+    },
+    {
+      "cardNumber": "BS9-097",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS11-034",
+      "count": 2
+    },
+    {
+      "cardNumber": "BS1-075",
+      "count": 3
+    },
+    {
+      "cardNumber": "BS10-045",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS10-119",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS3-019",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS3-043",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS3-066",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS3-091",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS3-115",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS8-021",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS8-072",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS9-092",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS2-049",
+      "count": 4
+    },
+    {
+      "cardNumber": "BS2-079",
+      "count": 2
+    },
+    {
+      "cardNumber": "BS7-064",
+      "count": 3
+    },
+    {
+      "cardNumber": "BS7-108",
+      "count": 3
+    },
+    {
+      "cardNumber": "ST3-020",
+      "count": 2
+    },
+    {
+      "cardNumber": "BS3-121",
+      "count": 3
+    },
+    {
+      "cardNumber": "BS1-069",
+      "count": 4
+    }
+  ],
+  "extraDeckEntries": [
+    {
+      "cardNumber": "BS10-024",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS10-073",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS8-027",
+      "count": 1
+    }
+  ]
+}

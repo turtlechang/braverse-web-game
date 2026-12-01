@@ -1680,23 +1680,12 @@ export const handleAiPendingBattle = (
           (effect) => effect.kind === 'modify-attack',
         ),
       )
-      const hasFollowupLethalAttacker = defenderForConservation
-        ? state.players[battle.attackerPlayerId].battleArea.some(
-            (cookie) =>
-              cookie.card.instanceId !== battle.attackerInstanceId &&
-              !cookie.rested &&
-              !cookie.card.nonAttackable &&
-              cookie.card.attack >= hpAfterUnblockedHit,
-          )
-        : false
       const trapTrashesOwnCookie = Boolean(bestCandidate?.trap?.cost.trashBattleCookie?.count)
       const shouldConserveTrapForLethal =
         level === 5 &&
         isPureMitigationTrap &&
-        (
-          (hpAfterUnblockedHit >= 2 && !hasFollowupLethalAttacker) ||
-          (hpAfterUnblockedHit >= 1 && trapTrashesOwnCookie)
-        )
+        hpAfterUnblockedHit >= 1 &&
+        trapTrashesOwnCookie
       if (bestScore < skipThreshold || shouldConserveTrapForLethal) {
         trapCard = undefined
       } else {
