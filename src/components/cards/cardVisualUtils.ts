@@ -1,4 +1,4 @@
-import type { CardSkill } from '../../game'
+import type { CardSkill } from '../../game/core'
 
 const effectTokenLabels: Record<string, string> = {
   eq: 'Equip',

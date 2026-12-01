@@ -13,7 +13,7 @@ import {
   Swords,
   X,
 } from 'lucide-react'
-import type { CommandLogEntry, LogCategory, LogStepDetail, PlayerId } from '../../game'
+import type { CommandLogEntry, LogCategory, LogStepDetail, PlayerId } from '../../game/core'
 import { CardFace } from '../cards/CardVisuals'
 import { logCategoryLabels, phaseLabels } from '../gameUiLabels'
 import {

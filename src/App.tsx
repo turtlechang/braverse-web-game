@@ -15,7 +15,7 @@ import {
   type DeckChoice,
   type GameCard,
   type GameState,
-} from './game'
+} from './game/core'
 import { BattleTable } from './components/battle/BattleTable'
 import type { BattleRowProps } from './components/battle/BattleRow'
 import { MatchToolbar } from './components/layout/MatchToolbar'
@@ -48,7 +48,7 @@ import { downloadBattleReplay } from './components/downloadBattleReplay'
 // exports the Node-only shadow ledger (node:crypto), which must not enter the
 // client bundle just because the optional Browser attestation hook is enabled.
 import { buildCardContractActionTrace } from './cards/contracts/action-trace'
-import type { AiLevel } from './game'
+import type { AiLevel } from './game/core'
 
 const InformationModals = lazy(async () => {
   const module = await import('./components/battle/InformationModals')

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { GameCard } from '../../game'
+import type { GameCard } from '../../game/core'
 import { CardEffectText, CardFace } from '../cards/CardVisuals'
 import './InteractionOverlays.css'
 

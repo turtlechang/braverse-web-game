@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { FaintEffectResponseModal } from '../modals/GameModals'
-import { getFaintSourceCostUnavailableReason, hasPendingFaintModeCost, isChooseOneModePlayable } from '../../game'
+import { getFaintSourceCostUnavailableReason, hasPendingFaintModeCost, isChooseOneModePlayable } from '../../game/core'
 import type {
   BattleUiMatchLike,
   BattleUiPendingEffectLike,

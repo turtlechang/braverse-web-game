@@ -1,4 +1,4 @@
-import type { CardEffect, CardSkill, EffectTargetSelector } from '../../game'
+import type { CardEffect, CardSkill, EffectTargetSelector } from '../../game/core'
 import { energyColorLabel } from '../gameUiLabels'
 
 export const getSkillLabels = (

@@ -1,4 +1,4 @@
-import type { DeckChoice, LogCategory, TurnPhase } from '../game'
+import type { DeckChoice, LogCategory, TurnPhase } from '../game/core'
 import type { OnlineMatchStatus } from '../hooks/useOnlineMatch'
 import type { Bs12AiPresetDeckChoice } from '../game/bs12-deck-recipes'
 import type { CommunityDeckChoice } from '../game/community-deck-recipes'

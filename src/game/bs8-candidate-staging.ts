@@ -1,4 +1,3 @@
-import officialBs8Formal from '../../data/cards/official-land-of-fire-and-ruin-realm-of-apathy-bs8.en.json'
 import {
   convertOfficialCardToExtraDeckCard,
   convertOfficialCardToGameCard,
@@ -10,7 +9,12 @@ import {
   type CustomDeckEntry,
   type ExportableDeck,
 } from './custom-deck'
-import { getCardPoolEntry, normalizeCardNumber, type CardPoolEntry } from './card-pool'
+import {
+  getAllCardPoolEntries,
+  getCardPoolEntry,
+  normalizeCardNumber,
+  type CardPoolEntry,
+} from './card-pool'
 import { DEFAULT_DECK_FORMAT, validateFormatRestrictions, type DeckFormat } from './deck-rules'
 import { GameRuleError } from './errors'
 import { validateExtraDeck } from './extra-deck'
@@ -71,12 +75,10 @@ export interface Bs8CandidateStagingDeckImportResult {
   error: string | null
 }
 
-const candidateCards = officialBs8Formal.cards as OfficialCardRecord[]
-const stagingSourceStatus = (
-  officialBs8Formal as { source?: { candidateStatus?: unknown } }
-).source?.candidateStatus
-const isStagingSourceReady =
-  stagingSourceStatus === 'inventory' || stagingSourceStatus === 'promotion-ready'
+const candidateCards: OfficialCardRecord[] = getAllCardPoolEntries().filter(
+  (card) => card.cardNumber.startsWith('BS8-'),
+)
+const isStagingSourceReady = candidateCards.length > 0
 
 const candidateExtraRecords = new Map(
   candidateCards

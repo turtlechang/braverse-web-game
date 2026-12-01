@@ -7,7 +7,7 @@ import {
   type DeckChoice,
   type GameState,
   type PlayerId,
-} from '../game'
+} from '../game/core'
 import type { CustomDeck } from '../game/custom-deck'
 
 export const formatDeckSelectionMessage = (

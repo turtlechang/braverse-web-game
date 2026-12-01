@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CardSkill, EnergyCost, ExtraDeckCard, GameCard } from '../../game'
+import type { CardSkill, EnergyCost, ExtraDeckCard, GameCard } from '../../game/core'
 import {
   getCardEffectTokenLabel,
   getCardEffectTokenVisual,

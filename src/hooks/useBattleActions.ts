@@ -6,7 +6,7 @@ import {
   validateEnergyPayment,
   type GameCommand,
   type GameState,
-} from '../game'
+} from '../game/core'
 
 export type RunGameAction = (
   action: (current: GameState) => GameState,

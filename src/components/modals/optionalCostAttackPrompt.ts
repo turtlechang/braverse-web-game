@@ -27,7 +27,7 @@ import {
   type GameCard,
   type GameState,
   type PlayerId,
-} from '../../game'
+} from '../../game/core'
 import { energyColorLabel } from '../gameUiLabels'
 
 export interface OptionalCostAttackPromptData {

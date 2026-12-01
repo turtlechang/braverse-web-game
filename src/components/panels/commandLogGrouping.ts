@@ -1,4 +1,4 @@
-import type { CommandLogEntry, TurnPhase } from '../../game'
+import type { CommandLogEntry, TurnPhase } from '../../game/core'
 
 /**
  * 同一個 groupId 底下的所有 entry 聚合成一組可展開的動作。

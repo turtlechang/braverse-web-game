@@ -1,7 +1,7 @@
 import {
   serializeBattleReplayExport,
   type BattleReplayExportV1,
-} from '../game'
+} from '../game/core'
 
 const safeTimestamp = (isoTimestamp: string): string =>
   isoTimestamp

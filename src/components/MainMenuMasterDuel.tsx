@@ -11,10 +11,10 @@ import {
   Users,
   Layers,
 } from 'lucide-react'
-import { isBs8CandidateStagingDeck } from '../game'
+import { isBs8CandidateStagingDeck } from '../game/core'
 import { getDeckFormatLabel } from '../game/deck-rules'
 import { getCardPoolEntry } from '../game/card-pool'
-import type { AiLevel } from '../game'
+import type { AiLevel } from '../game/core'
 import type { DeckValidationResult } from '../game/custom-deck'
 import type { CustomDeck } from '../game/custom-deck'
 import type { AiDeckChoice } from './MainMenu'

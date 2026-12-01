@@ -1,11 +1,11 @@
 import { X } from 'lucide-react'
 import { useState } from 'react'
-import type { CustomDeck } from '../../game'
+import type { CustomDeck } from '../../game/core'
 import {
   isBs8CandidateStagingDeck,
   validateBs8CandidateStagingDeck,
   validateCustomDeckDefinition,
-} from '../../game'
+} from '../../game/core'
 import { useOnlineMatch } from '../../hooks/useOnlineMatch'
 import { ONLINE_PLAYER_NAME_MAX_LENGTH } from '../../net/onlineProtocol'
 import { onlineMatchStatusLabels, matchEndedReasonLabels } from '../gameUiLabels'

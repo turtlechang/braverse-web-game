@@ -4,7 +4,7 @@ import type {
   EffectContext,
   GameCard,
   SkillTrigger,
-} from '../../game'
+} from '../../game/core'
 
 export interface PendingEffect {
   sourceCard: GameCard

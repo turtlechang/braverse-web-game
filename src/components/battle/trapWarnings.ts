@@ -1,5 +1,5 @@
-import type { EffectContext, GameCard, GameState, PlayerId } from '../../game'
-import { getBreakCount, isEffectConditionMet } from '../../game'
+import type { EffectContext, GameCard, GameState, PlayerId } from '../../game/core'
+import { getBreakCount, isEffectConditionMet } from '../../game/core'
 
 /**
  * 選中的陷阱若帶有一個以上的子效果各自掛 `condition`（不管是

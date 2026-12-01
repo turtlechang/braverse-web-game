@@ -3,8 +3,8 @@ import {
   getEffectSelectionLimits,
   getEffectTargetCandidates,
   requiresTargetSelection,
-} from '../../game'
-import type { CardEffect, GameCommand } from '../../game'
+} from '../../game/core'
+import type { CardEffect, GameCommand } from '../../game/core'
 import {
   AttackResponseModal,
   AttackResponseSkillModal,

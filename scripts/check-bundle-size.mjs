@@ -9,8 +9,8 @@ const root = resolve(__dirname, '..')
 function parseArgs(argv) {
   let maxRawKb = 850
   let maxGzipKb = 180
-  let maxInitialJsRawKb = 3800
-  let maxInitialJsGzipKb = 650
+  let maxInitialJsRawKb = 2400
+  let maxInitialJsGzipKb = 520
   let maxCssRawKb = 200
   let maxCssGzipKb = 45
 
@@ -119,7 +119,9 @@ const forbiddenEagerChunks = initialJsNames.filter(
     name.startsWith('demo-') ||
     name.startsWith('game-demo-') ||
     name.includes('test-state-runtime') ||
-    name.startsWith('MockupGallery-'),
+    name.startsWith('MockupGallery-') ||
+    name.startsWith('ai-') ||
+    name.startsWith('tournament-'),
 )
 
 const initialJsAssets = initialJsNames.map(measureAsset)

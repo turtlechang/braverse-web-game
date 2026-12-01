@@ -42,8 +42,8 @@ import {
   type GameCard,
   type GameState,
   type PlayerId,
-} from '../game'
-import { expandChooseOneSequence } from '../game'
+} from '../game/core'
+import { expandChooseOneSequence } from '../game/core'
 import type { DispatchGameCommand } from './useBattleActions'
 import type { PendingEffect } from '../components/effects/effectUiTypes'
 

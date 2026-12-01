@@ -4,8 +4,8 @@ import type {
   GameCard,
   GameState,
   PlayerId,
-} from '../game'
-import { isEffectUntargeted } from '../game'
+} from '../game/core'
+import { isEffectUntargeted } from '../game/core'
 
 export interface HpPileInfo {
   title: string

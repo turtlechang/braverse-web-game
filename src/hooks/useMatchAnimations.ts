@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { GameState, PlayerId } from '../game'
+import type { GameState, PlayerId } from '../game/core'
 import { describePresentation, maskPresentation, type PresentationEvent } from '../game/presentation'
 
 export type AnimationSpeed = 'standard' | 'fast' | 'reduced'

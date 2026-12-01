@@ -14,7 +14,7 @@ import {
 import {
   isBs8CandidateStagingDeck,
   validateBs8CandidateStagingDeck,
-} from '../game'
+} from '../game/core'
 import { getCardPoolEntry } from '../game/card-pool'
 import {
   exportDeck,

@@ -1,8 +1,7 @@
 import { createCard } from './starter-deck'
 import { convertOfficialCardToExtraDeckCard } from '../cards/official-card-adapter'
-import { getCardPoolEntry } from './card-pool'
+import { getAllCardPoolEntries, getCardPoolEntry } from './card-pool'
 import { validateExtraDeck } from './extra-deck'
-import bs9CandidateDocument from '../../data/cards/official-a-game-of-truth-and-deceit-bs9.en.json'
 import type { OfficialCardRecord } from '../cards/types'
 import type {
   CookieCard,
@@ -24,7 +23,8 @@ export const SCENARIO_MAX_BATTLE_SLOTS = 2
  * staging field and never become part of the formal card pool.
  */
 const SCENARIO_CANDIDATE_EXTRA_BASE_NUMBERS = new Set(['BS9-010', 'BS9-030'])
-const bs9CandidateExtraRecords = bs9CandidateDocument.cards as OfficialCardRecord[]
+const bs9CandidateExtraRecords: OfficialCardRecord[] =
+  getAllCardPoolEntries().filter((card) => card.cardNumber.startsWith('BS9-'))
 
 const getScenarioCandidateExtraRecord = (
   cardNumber: string,

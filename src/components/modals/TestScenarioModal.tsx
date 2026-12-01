@@ -8,7 +8,7 @@ import {
   getScenarioCandidateExtraDeckCardDefinitions,
   type ScenarioCookieSlot,
 } from '../../game/scenario'
-import type { GameState } from '../../game'
+import type { GameState } from '../../game/core'
 import './GameModals.css'
 
 export interface TestScenarioModalProps {

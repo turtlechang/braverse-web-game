@@ -7,8 +7,8 @@ import {
   Minimize2,
   Sparkles,
 } from 'lucide-react'
-import type { CardEffect, CardSkill, GameCard } from '../../game'
-import { hasFixedModifierTargets, isEffectUntargeted, requiresEffectCardSelection } from '../../game'
+import type { CardEffect, CardSkill, GameCard } from '../../game/core'
+import { hasFixedModifierTargets, isEffectUntargeted, requiresEffectCardSelection } from '../../game/core'
 import { CardEffectText, CardFace, EnergyCostIcons } from '../cards/CardVisuals'
 import { getSkillCostTotal } from '../cards/cardVisualUtils'
 import { describeEffect, getSkillLabels } from './effectUiUtils'

@@ -21,7 +21,7 @@ import {
   isBs8CandidateStagingDeck,
   validateBs8CandidateStagingDeck,
   type AiLevel,
-} from '../../game'
+} from '../../game/core'
 import {
   type BuiltInDeckChoice,
 } from '../../game/starter-deck'

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { GameState, PlayerId } from '../../game'
+import type { GameState, PlayerId } from '../../game/core'
 import { useModalFocus } from '../../hooks/useModalFocus'
 import { CardFace } from '../cards/CardVisuals'
 

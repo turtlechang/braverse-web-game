@@ -659,7 +659,7 @@ describe.sequential('candidate card pipeline', () => {
       // a broken promotion registry update.
       const poolContent = readFileSync(generatedPoolPath, 'utf8')
       expect(poolContent).toContain(promoFilename)
-      expect(poolContent).toContain('candidate_promo_visible_json')
+      expect(poolContent).toContain(promoCardId)
 
       const promoJson = JSON.parse(
         readFileSync(join(officialDir, promoFilename), 'utf8'),

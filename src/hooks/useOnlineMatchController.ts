@@ -6,7 +6,7 @@ import type {
   GameState,
   PlayerId,
   SupportCard,
-} from '../game'
+} from '../game/core'
 import {
   buildReplayIssueBundle,
   getAfterDamageEffectCandidates,
@@ -40,7 +40,7 @@ import {
   requiresEffectCardSelection,
   requiresTargetSelection,
   validateEnergyPayment,
-} from '../game'
+} from '../game/core'
 import { useMatchAnimations } from './useMatchAnimations'
 import { useBattleActions, type DispatchGameCommand } from './useBattleActions'
 import {

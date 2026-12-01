@@ -3,8 +3,8 @@ import type {
   GameState,
   PlayerId,
   PendingBattleStage,
-} from '../../game'
-import { getAttackEnergyCostForState, getEnergyCostTotal } from '../../game'
+} from '../../game/core'
+import { getAttackEnergyCostForState, getEnergyCostTotal } from '../../game/core'
 import { phaseLabels } from '../gameUiLabels'
 import { buildActionProgress } from './actionProgress'
 import type {

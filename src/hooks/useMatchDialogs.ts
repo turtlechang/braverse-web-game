@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import type { GameCard, PlayerId } from '../game'
+import type { GameCard, PlayerId } from '../game/core'
 
 export type BattleResourceKind = 'deck' | 'stage' | 'break' | 'extra'
 

@@ -1,4 +1,4 @@
-import { compilePendingDecisionDescriptor, getRefreshCandidates, getPlaceHandHpCandidates } from '../../game'
+import { compilePendingDecisionDescriptor, getRefreshCandidates, getPlaceHandHpCandidates } from '../../game/core'
 import {
   DecisionModal,
   InspectDeckModal,

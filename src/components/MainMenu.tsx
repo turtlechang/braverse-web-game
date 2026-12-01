@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Copy, FlaskConical, Pencil, Play, Plus, RefreshCw, Trash2, Wifi } from 'lucide-react'
-import type { AiLevel, DeckChoice } from '../game'
+import type { AiLevel, DeckChoice } from '../game/core'
 import type { DeckValidationResult } from '../game/custom-deck'
 import type { CustomDeck } from '../game/custom-deck'
 import { validateCustomDeckDefinition } from '../game/custom-deck'
