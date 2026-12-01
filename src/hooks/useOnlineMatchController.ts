@@ -2,12 +2,9 @@ import { getBattleCookiePositionCostCandidates } from '../game/battle-position-c
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { describeOpeningDeal } from '../game/presentation'
 import type {
-  CookieCard,
-  CookieInBattle,
   GameCommand,
   GameState,
   PlayerId,
-  PlayerState,
   SupportCard,
 } from '../game'
 import {
@@ -18,10 +15,7 @@ import {
   getAttackResponseSkillCandidates,
   getBlockerCandidates,
   getCurrentReplacementTask,
-  getFaintEffectCardCandidates,
   getFaintEffectCandidateLabel,
-  getFaintEffectCandidates,
-  getFaintEffectMinMax,
   getDiscardHandCostCandidates,
   getSupportEffectCandidates,
   getPendingDecision,
@@ -39,7 +33,6 @@ import {
   getTrashToDeckCandidates,
   getTrashToDeckCostCandidates,
   getEnergyCostTotal,
-  isSupportToHandCostCandidate,
   hasBlockingPending,
   isEnergyColorCompatibleWithCost,
   isPlayerControllingState,
@@ -50,11 +43,14 @@ import {
 } from '../game'
 import { useMatchAnimations } from './useMatchAnimations'
 import { useBattleActions, type DispatchGameCommand } from './useBattleActions'
-import { getPendingChoicePlayerId } from './useMatchController'
+import {
+  deriveFaintEffectViewState,
+  getPendingChoicePlayerId,
+  opponentOfId,
+  toggleCappedCardSelection,
+} from './matchControllerShared'
 import { registerIssueBundleProvider } from './issueBundleSource'
 
-const opponentOfId = (playerId: PlayerId): PlayerId =>
-  playerId === 'player-one' ? 'player-two' : 'player-one'
 
 /**
  * 線上對戰版的戰場控制 hook,對應本地 useMatchController 的「純粹從 game
@@ -289,159 +285,63 @@ export function useOnlineMatchController(params: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, viewerPlayerId])
 
-  // Faint
-  const pendingFaint =
-    game.pendingFaintEffects && game.pendingFaintEffects.length > 0
-      ? game.pendingFaintEffects[0]
-      : null
-  const faintSourceCard = pendingFaint
-    ? (() => {
-        for (const player of Object.values(game.players) as PlayerState[]) {
-          const found =
-            player.breakArea.find(
-              (cookie: CookieCard) => cookie.instanceId === pendingFaint.sourceInstanceId,
-            ) ??
-            player.battleArea.find(
-              (cookie: CookieInBattle) =>
-                cookie.card.instanceId === pendingFaint.sourceInstanceId,
-            )?.card ??
-            // BS8-013 moves its fainting source from Break to the discard pile
-            // before its optional trash-to-battle Then is offered. Keep the
-            // source card visible while that queued decision is still pending.
-            player.discardPile.find(
-              (card): card is CookieCard =>
-                card.type === 'cookie' &&
-                card.instanceId === pendingFaint.sourceInstanceId,
-            )
-          if (found) return found
-        }
-        return null
-      })()
-    : null
-  const faintCandidates =
-    pendingFaint && pendingFaint.sourcePlayerId === viewerPlayerId
-      ? getFaintEffectCandidates(game)
-      : []
-  const faintCardCandidates =
-    pendingFaint && pendingFaint.sourcePlayerId === viewerPlayerId
-      ? getFaintEffectCardCandidates(game)
-      : []
-  const faintTargetIds = new Set(
-    faintCandidates.map((cookie) => cookie.card.instanceId),
-  )
-  const hasFaint =
-    Boolean(pendingFaint && pendingFaint.sourcePlayerId === viewerPlayerId)
-  const faintMinMax = pendingFaint
-    ? getFaintEffectMinMax(game, pendingFaint.effect)
-    : { min: 0, max: 0 }
-  const faintEnergyCost =
-    pendingFaint?.sourceEnergy ??
-    ((pendingFaint?.effect.kind === 'hand-to-battle' ||
-      pendingFaint?.effect.kind === 'trash-to-battle')
-      ? pendingFaint.effect.energyCost ?? {}
-      : {})
-  const faintEnergyCostTotal = getEnergyCostTotal(faintEnergyCost)
-  const faintCostHandAmount = pendingFaint?.cost?.discardHand ?? 0
-  const faintCostDeckToTrashAmount = pendingFaint?.cost?.deckToTrash?.amount ?? 0
-  const faintCostSupportAmount = pendingFaint?.cost?.supportToTrash ?? 0
-  const faintCostSupportToHandAmount = pendingFaint?.cost?.supportToHand ?? 0
-  const faintOptional = pendingFaint?.optional === true
-  const faintCostHandCandidates =
-    pendingFaint && pendingFaint.sourcePlayerId === viewerPlayerId
-      ? getDiscardHandCostCandidates(
-          pendingFaint.cost ?? {},
-          game.players[viewerPlayerId].hand,
-          pendingFaint.sourceInstanceId,
-        )
-      : []
-  const faintCostSupportCandidates =
-    pendingFaint && pendingFaint.sourcePlayerId === viewerPlayerId &&
-    faintCostSupportAmount > 0
-      ? getSupportEffectCandidates(game, pendingFaint.context)
-          .filter(
-            (support) =>
-              !selectedFaintPaymentIds.includes(support.card.instanceId) &&
-              !selectedFaintCostSupportToHandIds.includes(
-                support.card.instanceId,
-              ),
-          )
-          .map((support) => support.card)
-      : []
-  const faintCostSupportToHandCandidates =
-    pendingFaint &&
-    pendingFaint.sourcePlayerId === viewerPlayerId &&
-    faintCostSupportToHandAmount > 0
-      ? getSupportEffectCandidates(game, pendingFaint.context)
-          .filter(
-            (support) =>
-              !selectedFaintPaymentIds.includes(support.card.instanceId) &&
-              !selectedFaintCostSupportIds.includes(support.card.instanceId) &&
-              (!pendingFaint.cost ||
-                isSupportToHandCostCandidate(pendingFaint.cost, support)),
-          )
-          .map((support) => support.card)
-      : []
-  const faintPaymentCandidates =
-    pendingFaint &&
-    pendingFaint.sourcePlayerId === viewerPlayerId &&
-    faintEnergyCostTotal > 0
-      ? game.players[viewerPlayerId].supportArea
-          .filter((support) => {
-            if (support.rested) return false
-            if (selectedFaintPaymentIds.includes(support.card.instanceId)) {
-              return true
-            }
-            if (selectedFaintPaymentIds.length >= faintEnergyCostTotal) {
-              return false
-            }
-            return isEnergyColorCompatibleWithCost(
-              faintEnergyCost,
-              support.card.energyColor,
-            )
-          })
-          .map((support) => support.card)
-      : []
-  const faintPaymentValid =
-    faintEnergyCostTotal === 0 ||
-    validateEnergyPayment(
-      faintEnergyCost,
-      game.players[viewerPlayerId].supportArea,
-      selectedFaintPaymentIds,
-    ).valid
+  // Faint (shared derivation with local useMatchController)
+  const {
+    pendingFaint,
+    faintSourceCard,
+    faintCandidates,
+    faintCardCandidates,
+    faintTargetIds,
+    hasFaint,
+    faintMinMax,
+    faintEnergyCost,
+    faintEnergyCostTotal,
+    faintCostHandAmount,
+    faintCostDeckToTrashAmount,
+    faintCostSupportAmount,
+    faintCostSupportToHandAmount,
+    faintOptional,
+    faintCostHandCandidates,
+    faintCostSupportCandidates,
+    faintCostSupportToHandCandidates,
+    faintPaymentCandidates,
+    faintPaymentValid,
+  } = deriveFaintEffectViewState({
+    game,
+    viewerPlayerId,
+    selectedFaintPaymentIds,
+    selectedFaintCostSupportIds,
+    selectedFaintCostSupportToHandIds,
+  })
   const toggleFaintPayment = (instanceId: string) => {
-    if (faintEnergyCostTotal === 0) return
-    setSelectedFaintPaymentIds((current) => {
-      if (current.includes(instanceId)) {
-        return current.filter((id) => id !== instanceId)
-      }
-      if (current.length >= faintEnergyCostTotal) return current
-      if (!faintPaymentCandidates.some((card) => card.instanceId === instanceId)) {
-        return current
-      }
-      return [...current, instanceId]
-    })
+    setSelectedFaintPaymentIds((current) =>
+      toggleCappedCardSelection(
+        current,
+        instanceId,
+        faintEnergyCostTotal,
+        faintPaymentCandidates,
+      ),
+    )
   }
   const toggleFaintCostHand = (instanceId: string) => {
-    if (faintCostHandAmount === 0) return
-    setSelectedFaintCostHandIds((current) => {
-      if (current.includes(instanceId)) return current.filter((id) => id !== instanceId)
-      if (current.length >= faintCostHandAmount) return current
-      if (!faintCostHandCandidates.some((card) => card.instanceId === instanceId)) {
-        return current
-      }
-      return [...current, instanceId]
-    })
+    setSelectedFaintCostHandIds((current) =>
+      toggleCappedCardSelection(
+        current,
+        instanceId,
+        faintCostHandAmount,
+        faintCostHandCandidates,
+      ),
+    )
   }
   const toggleFaintCostSupport = (instanceId: string) => {
-    if (faintCostSupportAmount === 0) return
-    setSelectedFaintCostSupportIds((current) => {
-      if (current.includes(instanceId)) return current.filter((id) => id !== instanceId)
-      if (current.length >= faintCostSupportAmount) return current
-      if (!faintCostSupportCandidates.some((card) => card.instanceId === instanceId)) {
-        return current
-      }
-      return [...current, instanceId]
-    })
+    setSelectedFaintCostSupportIds((current) =>
+      toggleCappedCardSelection(
+        current,
+        instanceId,
+        faintCostSupportAmount,
+        faintCostSupportCandidates,
+      ),
+    )
   }
   const currentPendingDecision = getPendingDecision(game)
 

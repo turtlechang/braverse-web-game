@@ -7,12 +7,12 @@
  */
 import { useMemo, useState } from 'react'
 import {
-  createBlueOptionalCostAttackDemoState,
   type CookieCard,
   type GameCard,
   type GameState,
   type PlayerState,
 } from '../game'
+import { createBlueOptionalCostAttackDemoState } from '../game/demo'
 import { BattleTable } from '../components/battle/BattleTable'
 import type { BattleRowProps } from '../components/battle/BattleRow'
 import { PhaseRail } from '../components/layout/PhaseRail'

@@ -193,6 +193,8 @@ ST6-006續批：原圖重讀、strict verified=1、候選Chrome雙尺寸18案、
 
 ## 開發背景
 
+2026-12-01 專案架構與效能全面優化（三波）：針對首頁預載約 3.9 MB 測試情境 `game-demo` 區塊、線上伺服器缺乏 payload／TTL／防洩漏保護、CI 單執行緒耗時過長、`AGENTS.md` 膨脹至 94 KB，以及本機／線上 Hooks 重複與巨型模組維護負擔，分三波完成結構性瘦身與安全強化。
+
 PR #130 合併後，正式部署已成功，但部署瀏覽器驗收仍使用 Ubuntu 26.04，Playwright 1.60.0 無法安裝 Chromium 與系統套件。
 
 GitHub Actions 將 `ubuntu-latest` 切至 Ubuntu 26.04 後，Playwright 1.60.0 在 Browser Smoke 的 Chromium 安裝步驟失敗，瀏覽器測試未啟動。
@@ -596,6 +598,8 @@ CI/CD 採 GitHub Actions + Vercel Git Integration：GitHub Actions 執行卡牌�
 
 ## 目前進度
 
+2026-12-01 三波架構與效能優化已完成：（1）抽離 `match-setup.ts` 與動態載入的 `test-state-runtime.ts`，正式版 `dist/index.html` 完全移除 `demo`/`test-state-runtime` 預載，主程式 `index-*.js` 降至約 488 KiB、首頁預載減少逾 1.1 MB，`check:bundle` 同步納入首頁預載與禁止清單檢查，並將 92 筆歷史快照自 `AGENTS.md` 歸檔至 `docs/audit-history/agents-test-history.md`；（2）線上伺服器補齊 `/healthz`、`maxPayload`、心跳、房間上限／閒置 TTL、重複建房防洩漏與單連線頻率限制並新增 5 項決定性單測；CI 改為並行 fail-fast `quality` 與 4 路分片 `unit-tests`，拆分 `tsconfig.app.json`／`tsconfig.test.json` 與 Node/Browser ESLint 邊界，並在 `vitest.config.mts` 排除 `output/**` 與 `.tmp-*/**`；（3）抽離 `matchControllerShared.ts`／`pendingEffectShared.ts` 統一本機與線上推導，並將 `official-effect-adapter.ts`（14,949→1,892 行）拆為 6 個子模組、`battle.ts` 拆出陷阱／阻擋與昏厥／受傷後查詢子模組。
+
 部署瀏覽器驗收固定使用 Ubuntu 24.04，保留 Chromium 系統套件安裝、可信分支限制及原有測試。
 
 Browser Smoke 的 Playwright 工作固定使用 Ubuntu 24.04；仍會跑離線 AI、牌組編輯與好友房同步的原有煙霧測試，PR Gate 維持原有通過條件。
@@ -898,6 +902,8 @@ BS4 五色強化牌組已依 BS3 preset 建立 5 份可匯入 JSON，並提供 `
 
 ## 下一步計畫
 
+2026-12-01 後續架構延續：逐步將 `effects/execute.ts`、`commands.ts`、`GameModals.tsx` 依領域拆小，並在建置期預編譯精簡卡池資料以進一步降低 `starter-deck` 初始下載體積。
+
 部署 runner 修正合併後，確認下一次正式部署的 GitHub Actions 完成 Chromium 安裝及正式站煙霧測試。
 
 升級 Playwright 時，先驗證新版能在 Ubuntu 26.04 安裝 Chromium 並完成完整 Browser Smoke，再評估解除 runner 版本固定。
@@ -1115,6 +1121,7 @@ BS10 已完成候選匯入、轉接盤點、逐卡 Browser、正式 promote 與�
 
 | 日期 | 概要 |
 | --- | --- |
+| 2026-12-01 | 三波架構與效能優化：動態切離首頁 demo 預載並強化 bundle 檢查、瘦身 AGENTS.md、補強線上伺服器防護與測試、CI 並行分片與 TS/ESLint/Vitest 邊界優化、抽離本機／線上共用 Hooks 並模組化拆分 effect-adapter 與 battle。 |
 | 2026-10-18 | PR #125 後續修正社群起始牌組名稱／EXTRA 遺漏與 BS12 預設牌組 storage 寫入例外；45 項定向回歸及完整 Vitest 1,067 檔／21,302 項、typecheck、lint、build 通過，PR #126 Browser Smoke／Gate 通過，CI 待完成。 |
 | 2026-10-04 | 091／091@1雙尺寸188案、專項123項／受影響24檔667項、build／lint／strict2／2及AI／ST1核心同步通過；Chrome新目標正例／同名排除反例、16案可見紀錄與共用48案另列。一般6,994、cursor092／092@1、剩21基礎／32印刷。最新完整700檔／11,138項屬091前版本，本批全套留093；裁定留112全部印刷後，未promote。 |
 | 2026-10-04 | 090／090@1雙尺寸180案、91項專項與16檔／505項回歸通過。紫色且Arena手牌Blocker及免費昏厥四Blocker門檻／0～1己方休息區LV1移棄牌分開，Chrome正反及八案可見紀錄已驗；共用088／089共32案另列。088～090完整Vitest700檔／11,138項（809.98秒）、build／lint／strict2／2、AI／ST1核心同步及1,344凍結雜湊通過。一般6,806、cursor091／091@1、剩22基礎／34印刷，091～093卡面已備；裁定留112全部印刷後，未promote。 |

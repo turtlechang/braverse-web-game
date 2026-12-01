@@ -14,6 +14,7 @@ import {
   type BuiltInDeckChoice,
   type DeckChoice,
   type GameCard,
+  type GameState,
 } from './game'
 import { BattleTable } from './components/battle/BattleTable'
 import type { BattleRowProps } from './components/battle/BattleRow'
@@ -32,7 +33,7 @@ import { deriveActionStatus } from './components/panels/actionStatus'
 import { MenuScreen } from './components/battle/MenuScreen'
 import { findCardInGame } from './components/battle/publicCardLookup'
 import type { OpeningSetupStep } from './components/modals/GameModals'
-import { parseTestStateConfig } from './game/demo'
+import type { TestStateConfig } from './game/test-state-registry'
 import { useMatchDialogs } from './hooks/useMatchDialogs'
 import { usePendingEffect } from './hooks/usePendingEffect'
 import { useAiTurn } from './hooks/useAiTurn'
@@ -106,10 +107,10 @@ function ModalLoadingFallback() {
 
 const aiSimulationSeeds = Array.from({ length: 20 }, (_, index) => index + 1)
 
-const testStateConfig = parseTestStateConfig(
-  window.location.search,
-  window.location.hostname,
-)
+export interface InitialTestState {
+  config: NonNullable<TestStateConfig>
+  initialGame: GameState
+}
 
 const contractTraceCardIds = new URLSearchParams(window.location.search)
   .get('contract-card')
@@ -117,7 +118,12 @@ const contractTraceCardIds = new URLSearchParams(window.location.search)
   .map((cardId) => cardId.trim())
   .filter(Boolean)
 
-function App() {
+interface AppProps {
+  initialTestState?: InitialTestState | null
+}
+
+function App({ initialTestState = null }: AppProps) {
+  const testStateConfig = initialTestState?.config ?? null
   const [screen, setScreen] = useState<'menu' | 'battle'>(() =>
     testStateConfig ? 'battle' : 'menu',
   )
@@ -135,7 +141,10 @@ function App() {
   )
   const dialogs = useMatchDialogs()
   const { closeResourcePopover } = dialogs
-  const match = useMatchController({ testStateConfig })
+  const match = useMatchController({
+    testStateConfig,
+    initialTestGame: initialTestState?.initialGame ?? null,
+  })
   useEffect(() => {
     if (!contractTraceCardIds?.length) return
     const trace = buildCardContractActionTrace(

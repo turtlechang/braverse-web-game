@@ -15,7 +15,7 @@ import {
   validateCustomDeckDefinition,
   type CustomDeck,
 } from '../../game/custom-deck'
-import { parseTestStateConfig } from '../../game/demo'
+import { hasLocalTestStateParam } from '../../game/test-state-guard'
 import { installBs12DeckPresets } from '../../game/bs12-deck-presets'
 import {
   isBs8CandidateStagingDeck,
@@ -55,7 +55,7 @@ function PageLoadingFallback() {
   return <div className="deck-editor-page-loading" role="status">載入牌組編輯器中…</div>
 }
 
-const testStateConfig = parseTestStateConfig(
+const isLocalTestStateRoute = hasLocalTestStateParam(
   window.location.search,
   window.location.hostname,
 )
@@ -84,7 +84,7 @@ export function MenuScreen({
   onEnterBattle,
 }: MenuScreenProps) {
   const [savedDecks, setSavedDecks] = useState<CustomDeck[]>(() =>
-    testStateConfig ? [] : installBs12DeckPresets(),
+    isLocalTestStateRoute ? [] : installBs12DeckPresets(),
   )
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(() =>
     savedDecks[0]?.id ?? null,

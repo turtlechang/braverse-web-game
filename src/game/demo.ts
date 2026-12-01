@@ -1,7 +1,7 @@
+import { createDemoGame, createDemoSetupGame, type DeckConfig } from './match-setup'
 import bs1FormalDocument from '../../data/cards/official-brave-beginning-bs1.en.json'
 import type { AiTrapTargetScenario } from './ai-trap-target-demo'
 import bs3FormalDocument from '../../data/cards/official-age-of-heroes-and-kingdoms-bs3.en.json'
-import { createSeededShuffle, defaultShuffle } from './helpers'
 import { createBs12RulingLifecycleFactories } from './bs12-rulings-demo'
 import { getFaintTriggeredCost, hasCookieOnPlayEffects } from './skills'
 import { playExtraDeckCookie } from './actions'
@@ -54,20 +54,12 @@ import { createSt8020PreviewState } from './st8-020-demo'
 import { fixture as createSt8004State } from './st8-004-demo'
 import { beginEffectDamageSequence, executeCardEffect } from './effects'
 import {
-  createGame,
-  forceMulliganOpeningHand,
-  selectStartingCookie,
-} from './setup'
-import {
   createCard,
   createOfficialBlueStarterDeck,
   createOfficialGreenStarterDeck,
   createOfficialPurpleStarterDeck,
   createOfficialYellowStarterDeck,
-  type BuiltInDeckChoice,
   DECK_CREATORS,
-  EXTRA_DECK_CREATORS,
-  type DeckChoice,
 } from './starter-deck'
 import { getCardPoolEntry } from './card-pool'
 import pFormalDocument from '../../data/cards/official-p-0xx-remaining.en.json'
@@ -92,14 +84,6 @@ import {
   convertOfficialCardToGameCard,
 } from '../cards/official-card-adapter'
 import type { OfficialCardRecord } from '../cards/types'
-import type {
-  CustomDeck,
-} from './custom-deck'
-import { createCustomDeckPlayerSetup } from './custom-deck'
-import {
-  createBs8CandidateStagingPlayerSetup,
-  isBs8CandidateStagingDeck,
-} from './bs8-candidate-staging'
 import type {
   CardEffect,
   CookieInBattle,
@@ -2833,113 +2817,7 @@ export const parseTestStateConfig = (
   return null
 }
 
-const selectFirstCookie = (
-  state: GameState,
-  playerId: 'player-one' | 'player-two',
-) => {
-  const cookie = state.players[playerId].hand.find(
-    (card) => card.type === 'cookie',
-  )
-
-  if (!cookie) {
-    throw new Error(`種子牌序未讓 ${playerId} 抽到起始餅乾。`)
-  }
-
-  return selectStartingCookie(state, playerId, cookie.instanceId)
-}
-
-const ensureOpeningCookie = (
-  state: GameState,
-  playerId: 'player-one' | 'player-two',
-  shuffle: (cards: GameCard[]) => GameCard[],
-) => {
-  let nextState = state
-  let attempts = 0
-
-  while (
-    !nextState.players[playerId].hand.some(
-      (card) => card.type === 'cookie',
-    ) &&
-    attempts < 100
-  ) {
-    nextState = forceMulliganOpeningHand(nextState, playerId, shuffle)
-    attempts += 1
-  }
-
-  if (attempts >= 100) {
-    throw new Error(`無法替 ${playerId} 取得含餅乾的起始手牌。`)
-  }
-
-  return nextState
-}
-
-export type DeckConfig =
-  | DeckChoice
-  | { player: DeckChoice; ai: BuiltInDeckChoice }
-
-export const createDemoSetupGame = (
-  firstPlayerId: 'player-one' | 'player-two',
-  deck: DeckConfig = 'red',
-  seed?: number,
-  playerCustomDeck?: CustomDeck,
-): GameState => {
-  const playerChoice = typeof deck === 'string' ? deck : deck.player
-  const aiChoice =
-    typeof deck === 'string' ? (deck === 'custom' ? 'red' : deck) : deck.ai
-  const builtInPlayerChoice =
-    playerChoice === 'custom' ? 'red' : playerChoice
-  const shuffle =
-    seed === undefined ? defaultShuffle : createSeededShuffle(seed)
-
-  const playerSetup =
-    playerChoice === 'custom' && playerCustomDeck
-      ? {
-          ...(isBs8CandidateStagingDeck(playerCustomDeck)
-            ? createBs8CandidateStagingPlayerSetup(playerCustomDeck, 'player-one')
-            : createCustomDeckPlayerSetup(playerCustomDeck, 'player-one')),
-          name: '玩家',
-        }
-      : {
-          id: 'player-one' as const,
-          name: '玩家',
-          deck: DECK_CREATORS[builtInPlayerChoice]('player-one'),
-          extraDeck: EXTRA_DECK_CREATORS[builtInPlayerChoice]('player-one'),
-        }
-
-  return createGame(
-    playerSetup,
-    {
-      id: 'player-two',
-      name: 'AI 對手',
-      deck: DECK_CREATORS[aiChoice]('player-two'),
-      extraDeck: EXTRA_DECK_CREATORS[aiChoice]('player-two'),
-    },
-    firstPlayerId,
-    shuffle,
-  )
-}
-
-export const createDemoGame = (
-  seed?: number,
-  deck: DeckConfig = 'red',
-  playerCustomDeck?: CustomDeck,
-): GameState => {
-  const effectiveSeed = seed ?? 7
-  const shuffle = createSeededShuffle(effectiveSeed)
-  let state = createDemoSetupGame(
-    'player-one',
-    deck,
-    effectiveSeed,
-    playerCustomDeck,
-  )
-
-  state = ensureOpeningCookie(state, 'player-one', shuffle)
-  state = ensureOpeningCookie(state, 'player-two', shuffle)
-  state = selectFirstCookie(state, 'player-one')
-  state = selectFirstCookie(state, 'player-two')
-
-  return state
-}
+export { createDemoGame, createDemoSetupGame, type DeckConfig }
 
 const createTestPlayerState = (): Omit<PlayerState, 'id' | 'name'> => ({
   deck: [],
