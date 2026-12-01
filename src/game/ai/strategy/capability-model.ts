@@ -64,6 +64,7 @@ export type StrategyZone =
   | 'deck-top'
   | 'deck-bottom'
   | 'hp'
+  | 'equipped'
 
 export type StrategyTag =
   | 'support'
@@ -76,6 +77,8 @@ export type StrategyTag =
   | 'break'
   | 'opponent-board'
   | 'opponent-hand'
+  | 'opponent-deck'
+  | 'opponent-trash'
   | 'break-race'
 
 export type CapabilityCertainty =
@@ -108,6 +111,8 @@ export interface CapabilityEvidence {
   certainty: CapabilityCertainty
   /** Path in the structured effect tree, including choose-one／Then children. */
   effectPath: number[]
+  /** Event payloads are potential abilities, never ordinary main-phase setup. */
+  eventRequirement?: { kind: 'hand-to-trash-by-effect'; sourceCardName: string }
 }
 
 export interface CardCapabilityModel {
@@ -162,7 +167,7 @@ export const conditionKinds = (
 export const conditionTags = (kinds: readonly string[]): StrategyTag[] => {
   const tags = new Set<StrategyTag>()
   for (const kind of kinds) {
-    if (kind.includes('support')) tags.add('support')
+    if (kind.includes('support')) tags.add(kind.startsWith('opponent-') ? 'opponent-board' : 'support')
     if (kind.includes('trash')) tags.add('trash')
     if (kind.includes('hand')) tags.add('hand')
     if (kind.includes('hp')) tags.add('hp')

@@ -1,4 +1,5 @@
 import {selectSafeOptionalDrawCount} from './optional-draw-refresh-safety'
+import { avoidFatalDrawBeforeFaint } from './pending-refresh-candidate'
 import {paysForZeroSafeDraw} from './optional-draw-cost-safety'
 import {
   getAfterDamageEffectCandidates,
@@ -24,6 +25,8 @@ import {
 import { getRefreshCandidates } from '../refresh'
 import {
   canActivateCookieSkill,
+  getPassiveCookieSkillTriggerSource,
+  getPassiveCookieSkillTriggerEnergyCost,
   getDiscardHandCostCandidates,
   getHpToHandCostCandidates,
   isSupportToHandCostCandidate,
@@ -47,7 +50,7 @@ import { getPublicEffectDamageByTarget } from './public-effect-damage'
 import { assessLv5OptionalCostDefense } from './strategy/defensive-reserve'
 import { chooseSharedEffectTargets } from './shared-selection'
 import { chooseAiStageCostIds } from './turn-handler'
-import { hasDamageSequenceFlipInterruption } from '../pending'
+import { getDamageSequenceAbilityController } from '../pending'
 import type { EffectContext } from '../types'
 import type { GameState, PlayerId } from '../types'
 import type { AiDecision, AiLevel } from './types'
@@ -65,21 +68,9 @@ import type { AiDecision, AiLevel } from './types'
  * 完成後才可執行。AI 在 pendingBattle 期間仍不得搶先結算（規則層會拒絕）。
  */
 const hasBlockingAbilityPending = (state: GameState): boolean => {
-  // 昏厥觸發的 Then 可能在攻擊後傷害序列建立前就已排入佇列。若序列
-  // 已完成目前目標且沒有下一個目標，這個延續效果必須先交給其控制者；
-  // 否則 battle handler 會無限重送 resolve-next-damage，而 pending ability
-  // 永遠拿不到控制權。其他仍有目標的序列與外層 ability continuation
-  // 仍維持原本的阻擋順序。
-  const canResolveCompletedFaintContinuation = Boolean(
-    state.pendingBattle?.effectDamageSequence?.continuation === 'attack-effect' &&
-      state.pendingBattle.effectDamageSequence.afterCurrentDamageResolved &&
-      state.pendingBattle.effectDamageSequence.remainingTargetInstanceIds.length === 0 &&
-      state.pendingAbilityEffect?.isFaintEffectContinuation,
-  )
-  // A FLIP revealed by nested effect damage must finish before the sequence
-  // advances or closes. The damage handler intentionally waits for this queue.
-  const canResolveSequenceInterruption = canResolveCompletedFaintContinuation ||
-    hasDamageSequenceFlipInterruption(state)
+  // A nested FLIP or faint continuation can own the next decision while the
+  // damage handler waits for it to finish.
+  const canResolveSequenceInterruption = getDamageSequenceAbilityController(state) !== null
 
   return Boolean(
     state.pendingRefresh ||
@@ -996,9 +987,10 @@ export const handleAiPendingDecision = (
         description: `等待 ${state.players[pendingDecision.playerId].name} 選擇抽牌數量。`,
       }
     }
-    const drawCount = (options.level ?? 2) >= 3
+    const proposedDrawCount = (options.level ?? 2) >= 3
       ? selectSafeOptionalDrawCount(view,pendingDecision.max,state.pendingBattle?.revealedHpCard)
       : Math.min(pendingDecision.max,view.self.deckCount)
+    const drawCount = options.level === 5 ? avoidFatalDrawBeforeFaint(state, playerId, proposedDrawCount) : proposedDrawCount
     return withPendingReason({
       state: applyGameCommand(state, {
         kind: 'resolve-draw-up-to',
@@ -1024,14 +1016,24 @@ export const handleAiPendingDecision = (
     const player = state.players[playerId]
     const canDraw =
       player.deck.length > 0 || getRefreshCandidates(state, playerId).length > 0
+    const triggerPayment = state.pendingStageTrigger?.sourceKind === 'cookie-skill'
+      ? selectEnergyPayment(getPassiveCookieSkillTriggerEnergyCost(state, playerId, pendingDecision.sourceInstanceId), player.supportArea)
+      : []
+    // Costs/effects can move a queued passive source before this decision.
+    // Use the command's own source validation rather than retrying activation.
+    const canActivate = canDraw && triggerPayment !== null && (
+      state.pendingStageTrigger?.sourceKind !== 'cookie-skill' ||
+      getPassiveCookieSkillTriggerSource(state, playerId, pendingDecision.sourceInstanceId) !== undefined
+    )
     return withPendingReason({
       state: applyGameCommand(state, {
         kind: 'resolve-stage-trigger',
         playerId,
-        action: canDraw ? 'activate' : 'skip',
+        action: canActivate ? 'activate' : 'skip',
+        ...(canActivate && triggerPayment?.length ? { paymentIds: triggerPayment } : {}),
       }),
       action: 'resolve-stage-trigger',
-      description: canDraw
+      description: canActivate
         ? `${state.players[playerId].name}發動${pendingDecision.sourceCardName}觸發效果。`
         : `${state.players[playerId].name}略過${pendingDecision.sourceCardName}效果。`,
     }, 'multi-stage', pendingDecision.sourceInstanceId)

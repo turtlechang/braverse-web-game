@@ -59,17 +59,43 @@ const combineAny = (
   return unknown('替代前置需要非公開或事件歷程資訊。')
 }
 
+const hasKnownPublicSource = (view: PlayerView, sourceInstanceId: string): boolean => [
+  ...view.hand, ...(view.extraDeck ?? []),
+  ...[view.self, view.opponent].flatMap(side => [
+    ...side.battleArea.flatMap(cookie => [cookie.card, ...(cookie.faceUpHpCards ?? []).map(hp => hp.card)]),
+    ...side.supportArea.map(support => support.card), ...side.breakArea, ...side.discardPile,
+    ...(side.stage ? [side.stage.card] : []),
+  ]),
+].some(card => card.instanceId === sourceInstanceId)
+
 /**
  * 只用 PlayerView 評估能由盤面、公開區域與張數證明的 EffectCondition。
  * 來源本身、隱藏卡面或未投影的歷程條件回傳 unknown；已公開投影的精確事件
- * 可直接評估，避免 AI 偽造已完成的 Combo 前置。
+ * 可直接評估。顏色／關鍵字的公開來源綁定由呼叫端選用，其他策略保留舊評估。
  */
 export const assessPublicCondition = (
   view: PlayerView,
   condition: EffectCondition | undefined,
+  sourceInstanceId?: string,
+  options: { bindSourceSelectors?: boolean } = {},
 ): PublicConditionAssessment => {
   if (!condition) return unknown('沒有可公開驗證的結構化前置。')
   switch (condition.kind) {
+    case 'cookie-played-from-support-this-turn':
+      if (!view.cookiesPlayedFromSupportThisTurn) return unknown('舊視角沒有支援登場的公開事件紀錄。')
+      return view.cookiesPlayedFromSupportThisTurn[view.viewerId]
+        ? met('本回合己方確實曾從支援區登場餅乾。')
+        : unmet('本回合己方尚未從支援區登場餅乾。')
+    case 'arena-cookie-placed-in-break-this-turn':
+      if (!view.arenaCookiesPlacedInBreakThisTurn) return unknown('本回合 Arena 進入休息區事件尚未投影。')
+      return (view.arenaCookiesPlacedInBreakThisTurn[view.viewerId] ?? 0) > 0
+        ? met('本回合己方確實有 Arena 餅乾進入休息區。')
+        : unmet('本回合己方尚未有 Arena 餅乾進入休息區。')
+    case 'cookie-placed-from-battle-to-deck-bottom-this-turn':
+      if (!view.cookiesPlacedFromBattleToDeckBottomThisTurn) return unknown('本回合餅乾放入牌庫底的事件尚未投影。')
+      return view.cookiesPlacedFromBattleToDeckBottomThisTurn[sideFor(view, condition.side).id]
+        ? met('本回合指定玩家戰鬥區的餅乾已放入其牌庫底。')
+        : unmet('本回合尚未有指定玩家戰鬥區的餅乾放入其牌庫底。')
     case 'arena-cookie-placed-from-battle-to-deck-bottom-this-turn':
       return view.arenaCookiesPlacedFromBattleToDeckBottomThisTurn?.[sideFor(view, condition.side).id]
         ? met('本回合指定玩家戰鬥區的 Arena 餅乾已放入其牌庫底。')
@@ -79,9 +105,9 @@ export const assessPublicCondition = (
         ? met('開局為後攻玩家。')
         : unmet('開局為先攻玩家。')
     case 'all-of':
-      return combineAll(condition.conditions.map((child) => assessPublicCondition(view, child)))
+      return combineAll(condition.conditions.map((child) => assessPublicCondition(view, child, sourceInstanceId, options)))
     case 'any-of':
-      return combineAny(condition.conditions.map((child) => assessPublicCondition(view, child)))
+      return combineAny(condition.conditions.map((child) => assessPublicCondition(view, child, sourceInstanceId, options)))
     case 'break-level-at-least':
       return levelTotal(view.self) >= condition.level
         ? met('己方休息區 LV 已達門檻。')
@@ -231,16 +257,17 @@ export const assessPublicCondition = (
         : unmet('指定戰鬥區沒有符合 LV 與剩餘 HP 的餅乾。')
     }
     case 'battle-area-has-color': {
-      if (condition.excludeSource) return unknown('條件需要辨識來源實體。')
+      if (condition.excludeSource && (!options.bindSourceSelectors || sourceInstanceId === undefined || !hasKnownPublicSource(view, sourceInstanceId))) return unknown('條件需要辨識公開來源實體。')
       const side = sideFor(view, condition.side)
-      return side.battleArea.some((cookie) => matchesCard(cookie.card, condition))
+      return side.battleArea.some((cookie) => (!condition.excludeSource || cookie.card.instanceId !== sourceInstanceId) && matchesCard(cookie.card, condition))
         ? met('指定戰鬥區存在符合顏色條件的餅乾。')
         : unmet('指定戰鬥區沒有符合顏色條件的餅乾。')
     }
     case 'battle-area-has-keyword': {
-      if (condition.excludeSource) return unknown('條件需要辨識來源實體。')
+      if (condition.excludeSource && (!options.bindSourceSelectors || sourceInstanceId === undefined || !hasKnownPublicSource(view, sourceInstanceId))) return unknown('條件需要辨識公開來源實體。')
       const side = sideFor(view, condition.side)
       return side.battleArea.some((cookie) =>
+        (!condition.excludeSource || cookie.card.instanceId !== sourceInstanceId) &&
         includesKeyword(cookie.card, condition.keyword) &&
         (!condition.restedOnly || cookie.rested) &&
         (condition.maxRemainingHp === undefined || cookie.hpCount <= condition.maxRemainingHp),
@@ -255,12 +282,14 @@ export const assessPublicCondition = (
         : unmet('指定支援區沒有指定名稱餅乾。')
     }
     case 'battle-area-has-named-cookie': {
-      if (condition.excludeSource) return unknown('條件需要辨識來源實體。')
+      if (condition.excludeSource && sourceInstanceId === undefined) return unknown('條件需要辨識來源實體。')
       const side = sideFor(view, condition.side)
-      return side.battleArea.some((cookie) => cookie.card.name === condition.name &&
+      const found = side.battleArea.some((cookie) =>
+        (!condition.excludeSource || cookie.card.instanceId !== sourceInstanceId) && cookie.card.name === condition.name &&
         (!condition.keyword || includesKeyword(cookie.card, condition.keyword)))
-        ? met('指定戰鬥區存在指定名稱餅乾。')
-        : unmet('指定戰鬥區沒有指定名稱餅乾。')
+      return (condition.negate ? !found : found)
+        ? met('指定戰鬥區符合卡名存在／不存在條件。')
+        : unmet('指定戰鬥區不符合卡名存在／不存在條件。')
     }
     case 'break-area-has-card': {
       const side = sideFor(view, condition.side)

@@ -1,5 +1,6 @@
 import type { PlayerActionCommand } from '../../commands'
 import type { PlayerView } from '../../player-view'
+import type { CapabilityTiming } from './capability-model'
 import { getKnownDeckFacts, type KnowledgeState } from './knowledge-state'
 import {
   compareActionScoreBreakdowns,
@@ -34,11 +35,29 @@ export interface ScoredLv3ActionCandidate<T> {
   breakdown: ActionScoreBreakdown
 }
 
+/** The rule command identifies the ability, independently of the card's other effects. */
+export const capabilityTimingFromCommand = (command: PlayerActionCommand): CapabilityTiming => {
+  switch (command.kind) {
+    case 'attack': return 'attack'
+    case 'activate-skill':
+      return command.trigger === 'on-play' ? 'on-play' : command.trigger === 'activate' ? 'activate' : 'other'
+    case 'deploy-cookie':
+    case 'play-extra-deck-cookie':
+    case 'play-stage': return 'on-play'
+    case 'play-item':
+    case 'activate-stage': return 'activate'
+    default: return 'other'
+  }
+}
+
 export const actionIdentityFromCommand = (
   command: PlayerActionCommand,
+  view?: PlayerView,
 ): ActionIdentity => {
   const sourceInstanceId =
-    'instanceId' in command
+    command.kind === 'activate-stage' && view?.self.stage
+      ? view.self.stage.card.instanceId
+      : 'instanceId' in command
       ? command.instanceId
       : 'attackerInstanceId' in command
         ? command.attackerInstanceId
@@ -145,4 +164,5 @@ export const selectBestLv3Action = <T>(
 export const createLv3ContextForView = (
   view: PlayerView,
   knowledgeState: KnowledgeState,
-): Lv3StrategyContext => createLv3StrategyContext(view, knowledgeState)
+  opponentMillControl = false,
+): Lv3StrategyContext => createLv3StrategyContext(view, knowledgeState, { opponentMillControl })

@@ -22,6 +22,7 @@ export interface SynergyNode {
   sourceZone?: StrategyZone
   destinationZone?: StrategyZone
   effectPath: number[]
+  eventRequirement?: CapabilityEvidence['eventRequirement']
 }
 
 export interface SynergyEdge {
@@ -54,13 +55,14 @@ const toNode = (
   sourceZone: capability.sourceZone,
   destinationZone: capability.destinationZone,
   effectPath: capability.effectPath,
+  ...(capability.eventRequirement ? { eventRequirement: capability.eventRequirement } : {}),
 })
 
 const isSetup = (node: SynergyNode): boolean =>
-  node.kind === 'conditional-setup'
+  node.kind === 'conditional-setup' && !node.eventRequirement
 
 const isPayoff = (node: SynergyNode): boolean =>
-  node.kind === 'conditional-payoff'
+  node.kind === 'conditional-payoff' && !node.eventRequirement
 
 export const buildSynergyGraph = (
   cards: readonly CardCapabilityModel[],
@@ -82,6 +84,7 @@ export const buildSynergyGraph = (
       // 條件檢查前先完成自己的前置。排除這種自我循環，避免假 Combo。
       if (
         setup.cardIndex === payoff.cardIndex &&
+        setup.timing === payoff.timing &&
         setup.effectPath.join('.') === payoff.effectPath.join('.')
       ) continue
       edges.push({ setup, payoff, sharedTags })

@@ -2,8 +2,8 @@ import type { PlayerView } from '../../player-view'
 import type { EnergyCost, GameCard } from '../../types'
 import { getEnergyCostTotal, selectEnergyPayment } from '../../energy'
 import { materializeExtraDeckCookie } from '../../extra-deck'
-import { extractDeckCapabilities } from './capability-extractor'
-import type { CapabilityEvidence, CardCapabilityModel } from './capability-model'
+import { extractDeckCapabilities, type CapabilityExtractionOptions } from './capability-extractor'
+import type { CapabilityEvidence, CapabilityTiming, CardCapabilityModel } from './capability-model'
 import { buildComboPlans, type ComboPlan, type ComboPlanValidity } from './combo-plan'
 import { deriveDeckStrategyProfile, type DeckStrategyProfile } from './deck-profile'
 import { getKnownDeckFacts, type KnowledgeState } from './knowledge-state'
@@ -27,7 +27,20 @@ export interface TacticalPlan {
   requiredEnergyCost?: Readonly<EnergyCost>
   requiredActiveSupport?: number
   validity?: ComboPlanValidity
+  /** Root diagnostic: this action has a speculative non-payoff setup plan. */
+  potentialSetupCandidateEligible?: boolean
 }
+
+export const isPotentialSetupCandidateEligible = (
+  plan: TacticalPlan | undefined,
+): boolean => plan?.potentialSetupCandidateEligible === true
+
+export const isPotentialSetupPlanSelected = (
+  plan: TacticalPlan | undefined,
+  actionKind: string,
+): boolean => plan?.kind === 'setup' && plan.status === 'potential' &&
+  !plan.sharedTags.includes('deck-order') &&
+  actionKind !== 'place-support' && actionKind !== 'advance-phase'
 
 /**
  * 由規則層已列出的下一步指令所形成的收益來源。這只描述 AI 此刻確實可採取
@@ -36,9 +49,14 @@ export interface TacticalPlan {
 export interface ActionablePayoffSource {
   cardId: string
   actionKind: string
+  timing?: CapabilityTiming
+  sourceInstanceId?: string
 }
 
 export interface TacticalPlanDerivationOptions {
+  /** Actual structured command timing; another ability on the card cannot score this action. */
+  sourceTiming?: CapabilityTiming
+  sourceInstanceId?: string
   /**
    * 省略時保留 G3/Lv.4 的既有公開區域推估；只有 Lv.5 搜尋傳入規則層
    * 列舉的合法指令，才能建立嚴格的同回合 Combo intent。
@@ -89,6 +107,8 @@ const publicTagSignal = (
       return view.self.supportArea.length
     case 'trash':
       return view.self.discardPile.length
+    case 'opponent-trash':
+      return view.opponent.discardPile.length
     case 'active-rest':
       return view.self.supportArea.filter((support) => support.rested).length
     case 'hand':
@@ -115,9 +135,10 @@ const publicTagSignal = (
 export const createLv3StrategyContext = (
   view: PlayerView,
   knowledgeState: KnowledgeState,
+  options: CapabilityExtractionOptions = {},
 ): Lv3StrategyContext => {
   const cards = visibleSelfCards(view)
-  const capabilityModels = extractDeckCapabilities(cards)
+  const capabilityModels = extractDeckCapabilities(cards, options)
   const synergyGraph = buildSynergyGraph(capabilityModels)
   return {
     cards,
@@ -173,7 +194,9 @@ const hasActionablePayoffSource = (
   if (plan.validity !== 'same-turn') return true
   if (options.actionablePayoffSources) {
     return options.actionablePayoffSources.some((source) =>
-      source.cardId === plan.payoff.cardId && matchesPayoffTiming(plan, source.actionKind),
+      source.cardId === plan.payoff.cardId && (source.timing !== undefined
+        ? source.timing === plan.payoff.timing
+        : matchesPayoffTiming(plan, source.actionKind)),
     )
   }
   const visibleActionSources = [
@@ -223,11 +246,31 @@ export const deriveTacticalPlan = (
     context.knowledgeState,
     view.viewerId,
   ).length
+  // Placing an engine does not execute its Activate program. It can still be a
+  // real preparation: the rules expose a newly legal activation on that exact
+  // public stage. Keep this persistent opportunity separate from effect payoff.
+  const stagedSource = afterView.self.stage?.card
+  if (actionKind === 'play-stage' && options.sourceInstanceId !== undefined &&
+      stagedSource?.instanceId === options.sourceInstanceId &&
+      view.self.stage?.card.instanceId !== options.sourceInstanceId &&
+      options.actionablePayoffSources?.some(source => source.sourceInstanceId === options.sourceInstanceId &&
+        source.timing === 'activate')) {
+    const energy = stagedSource.stageAbility?.cost.energy ?? {}
+    return {
+      kind: 'setup', status: 'confirmed', sourceCardId, sharedTags: [], relativeValue: 12,
+      requiresKnownDeckFact: false, comboPlanId: `${sourceCardId}>placement>activate`,
+      setupCardId: sourceCardId, payoffCardId: sourceCardId,
+      requiredEnergyCost: energy, requiredActiveSupport: getEnergyCostTotal(energy), validity: 'persistent',
+      detail: '本動作只放置場景；規則層已開放本張場景下一步的合法啟動，屬引擎準備而非已發動收益。',
+    }
+  }
   const payoffPlans = context.comboPlans.filter(
-    (plan) => plan.payoff.cardId === sourceCardId,
+    (plan) => plan.payoff.cardId === sourceCardId &&
+      (options.sourceTiming === undefined || plan.payoff.timing === options.sourceTiming),
   )
   const setupPlans = context.comboPlans.filter(
-    (plan) => plan.setup.cardId === sourceCardId,
+    (plan) => plan.setup.cardId === sourceCardId &&
+      (options.sourceTiming === undefined || plan.setup.timing === options.sourceTiming),
   )
   if (payoffPlans.length === 0 && setupPlans.length === 0) {
     return {
@@ -249,18 +292,27 @@ export const deriveTacticalPlan = (
       publicTagSignal(afterView, tag, knownDeckFactCount),
     )
     const strictPublicContract = options.actionablePayoffSources !== undefined
+    const payoffSourceId = isPayoff ? options.sourceInstanceId : options.actionablePayoffSources?.find(source =>
+      source.cardId === plan.payoff.cardId && (source.timing !== undefined
+        ? source.timing === plan.payoff.timing : matchesPayoffTiming(plan, source.actionKind)))?.sourceInstanceId
+    const payoffSource = context.cards.find(card => card.instanceId === payoffSourceId)
+    // Opt yellow card payoffs into the expanded public source proof while
+    // preserving other colors' adopted selector assessments.
+    const conditionOptions = { bindSourceSelectors: (payoffSource?.cardColor ?? payoffSource?.energyColor) === 'yellow' }
     const conditionBefore = strictPublicContract
-      ? assessPublicCondition(view, plan.payoffCondition)
+      ? assessPublicCondition(view, plan.payoffCondition, payoffSourceId, conditionOptions)
       : undefined
     const conditionAfter = strictPublicContract
-      ? assessPublicCondition(afterView, plan.payoffCondition)
+      ? assessPublicCondition(afterView, plan.payoffCondition, payoffSourceId, conditionOptions)
       : undefined
     const payoffActionable = strictPublicContract &&
       hasActionablePayoffSource(plan, afterView, options)
     // G3/Lv.4 的單步保留／排序呼叫不會提供未來合法 command；保留原本的
     // 公開證據評估。只有 Lv.5 傳入選項，才要求當前動作與卡面時機相符。
     const payoffTriggered = strictPublicContract
-      ? matchesPayoffTiming(plan, actionKind)
+      ? options.sourceTiming !== undefined
+        ? plan.payoff.timing === options.sourceTiming
+        : matchesPayoffTiming(plan, actionKind)
       : true
     const allPublicSignalsAvailable = beforeSignals.every((signal) => signal > 0)
     const advancesPublicPrerequisite = afterSignals.some(
@@ -279,14 +331,16 @@ export const deriveTacticalPlan = (
       : isPayoff
         ? allPublicSignalsAvailable && payoffTriggered ? 'confirmed' : 'potential'
         : advancesPublicPrerequisite ? 'confirmed' : 'potential'
-    const relativeValue = isPayoff
+    const relativeValue = isPayoff && strictPublicContract && conditionBefore?.state === 'unmet'
+      ? 0
+      : isPayoff
       ? status === 'confirmed'
         ? 24 + Math.min(24, plan.expectedValue)
         : 6 + Math.min(8, Math.floor(plan.expectedValue / 3))
       : status === 'confirmed'
         ? 8 + Math.min(10, Math.floor(plan.expectedValue / 4))
         : 2
-    return { plan, status, relativeValue }
+    return { plan, status, relativeValue, isPayoff }
   }
   const candidates = [
     ...payoffPlans.map((plan) => scorePlan(plan, true)),
@@ -305,8 +359,12 @@ export const deriveTacticalPlan = (
   )
   const selected = candidates[0]
   if (!selected) throw new Error('Combo plan candidates 不可為空。')
-  const { plan, status, relativeValue } = selected
-  const isPayoff = payoffPlans.includes(plan)
+  const potentialSetupCandidateEligible = candidates.some(({ plan: candidatePlan, status, isPayoff }) =>
+    !isPayoff && status === 'potential' &&
+      !candidatePlan.sharedTags.includes('deck-order') &&
+      actionKind !== 'place-support' && actionKind !== 'advance-phase',
+  )
+  const { plan, status, relativeValue, isPayoff } = selected
   const requiresKnownDeckFact = plan.sharedTags.includes('deck-order')
   return {
     kind: isPayoff ? 'payoff' : 'setup',
@@ -314,6 +372,7 @@ export const deriveTacticalPlan = (
     sourceCardId,
     sharedTags: plan.sharedTags,
     relativeValue,
+    potentialSetupCandidateEligible,
     requiresKnownDeckFact,
     comboPlanId: plan.id,
     setupCardId: plan.setup.cardId,

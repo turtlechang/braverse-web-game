@@ -13,6 +13,7 @@ import {
   noTarget,
   toCapabilityTarget,
   type CapabilityEvidence,
+  type CapabilityCertainty,
   type CapabilityKind,
   type CapabilitySource,
   type CapabilityTiming,
@@ -25,6 +26,7 @@ import {
 const setupTags = new Set<StrategyTag>([
   'support',
   'trash',
+  'opponent-trash',
   'deck-order',
   'active-rest',
   'hand',
@@ -32,6 +34,11 @@ const setupTags = new Set<StrategyTag>([
   'battle',
   'break',
 ])
+
+export interface CapabilityExtractionOptions {
+  /** Opt in only for the targeted Lv.5 main search; legacy models stay stable. */
+  opponentMillControl?: boolean
+}
 
 const sourceTiming = (skill: CardSkill | StageAbility): CapabilityTiming => {
   if (skill.endPhase) return 'end-phase'
@@ -57,14 +64,15 @@ const addEvidence = (
     tags?: StrategyTag[]
     target?: CapabilityEvidence['target']
     supported?: boolean
+    certainty?: CapabilityCertainty
   } = {},
 ) => {
   const conditions = conditionKinds(getCondition(effect))
   const certainty = options.supported === false
     ? 'unsupported'
-    : conditions.length > 0
+    : options.certainty ?? (conditions.length > 0
       ? 'conditional'
-      : 'confirmed'
+      : 'confirmed')
   result.push(makeEvidence(card, cardIndex, effectSource, effectPath, {
     kind,
     effectKind: effect.kind,
@@ -86,8 +94,14 @@ const addConditionalEvidence = (
   effect: CardEffect,
   effectPath: number[],
   effectEvidence: readonly CapabilityEvidence[],
+  options: CapabilityExtractionOptions,
 ) => {
   const conditions = conditionKinds(getCondition(effect))
+  const refineOwners = options.opponentMillControl && (card.cardColor ?? card.energyColor) === 'purple'
+  const payoffTags: StrategyTag[] = [...new Set(conditions.flatMap(kind => conditionTags([kind]).map(tag =>
+    refineOwners && kind.startsWith('opponent-')
+      ? tag === 'trash' ? 'opponent-trash' : tag === 'hand' ? 'opponent-hand' : tag
+      : tag)))]
   const producedTags = [...new Set(effectEvidence.flatMap((evidence) => evidence.strategyTags))]
   if (producedTags.some((tag) => setupTags.has(tag))) {
     result.push(makeEvidence(card, cardIndex, effectSource, effectPath, {
@@ -106,7 +120,7 @@ const addConditionalEvidence = (
       target: noTarget,
       condition: getCondition(effect),
       conditionKinds: conditions,
-      strategyTags: conditionTags(conditions),
+      strategyTags: payoffTags,
       certainty: 'conditional',
     }))
   }
@@ -119,9 +133,38 @@ const extractEffect = (
   effectSource: EffectSource,
   effect: CardEffect,
   effectPath: number[],
+  options: CapabilityExtractionOptions,
 ) => {
   const start = result.length
   switch (effect.kind) {
+    case 'hand-to-trash-trigger':
+      if (!options.opponentMillControl) {
+        addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'unsupported', { supported: false })
+        break
+      }
+      // These payloads require the named Cookie's effect to discard this card.
+      // Neither an ordinary activation nor discarding it as a cost triggers it.
+      effect.effects.forEach((child, index) => extractEffect(result, card, cardIndex,
+        { ...effectSource, timing: 'other', cost: null }, child, [...effectPath, index], options))
+      for (let index = start; index < result.length; index++) {
+        const evidence = result[index]!
+        result[index] = { ...evidence,
+          certainty: evidence.certainty === 'unsupported' ? 'unsupported' : 'conditional',
+          eventRequirement: { kind: 'hand-to-trash-by-effect', sourceCardName: effect.sourceCardName } }
+      }
+      return
+    case 'prevent-refresh-cookie-break':
+    case 'refresh-cookie-break-count':
+    case 'require-item-activate-discard-hand':
+      if (options.opponentMillControl) {
+        addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'control', {
+          target: { side: effect.kind === 'prevent-refresh-cookie-break' ? 'self' : 'opponent' },
+          tags: effect.kind === 'require-item-activate-discard-hand' ? ['opponent-hand'] : ['break-race'],
+        })
+      } else {
+        addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'unsupported', { supported: false })
+      }
+      break
     case 'damage':
     case 'split-damage':
     case 'damage-all':
@@ -241,6 +284,13 @@ const extractEffect = (
           tags: ['battle', 'deck-order'],
         })
       }
+      if (effect.pickDestination === 'support' && effect.pickCount > 0) {
+        addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'deploy', {
+          sourceZone: 'deck',
+          destinationZone: 'support',
+          tags: ['support', 'deck-order'],
+        })
+      }
       break
     case 'reveal-top-deck':
     case 'reveal-bottom-deck':
@@ -251,7 +301,7 @@ const extractEffect = (
       })
       if (effect.kind === 'reveal-top-deck') {
         effect.effects.forEach((child, childIndex) =>
-          extractEffect(result, card, cardIndex, effectSource, child, [...effectPath, childIndex]),
+          extractEffect(result, card, cardIndex, effectSource, child, [...effectPath, childIndex], options),
         )
       }
       break
@@ -259,6 +309,31 @@ const extractEffect = (
       addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'inspect-hand', {
         target: { side: 'opponent', min: 0, max: effect.amount },
         tags: ['opponent-hand'],
+      })
+      break
+    case 'prevent-support-active-next-phase':
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'control', {
+        sourceZone: 'support',
+        tags: effect.target.side === 'opponent' ? ['opponent-board'] : ['support'],
+      })
+      break
+    case 'require-cookie-activate-discard-hand':
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'control', {
+        tags: effect.target.side === 'opponent' ? ['opponent-board', 'opponent-hand'] : ['battle'],
+      })
+      break
+    case 'equipped-to-hp':
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'control', {
+        sourceZone: 'equipped', destinationZone: 'hp',
+        target: { side: effect.side, min: 0, max: effect.max },
+        tags: effect.side === 'opponent' ? ['opponent-board'] : ['hp'],
+      })
+      break
+    case 'activate-discarded-flip':
+      // Its actual payload and any printed FLIP cost depend on the chosen card.
+      // Recognize the trigger without assuming damage, draw or free payment.
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'flip', {
+        sourceZone: 'trash', tags: ['trash'], certainty: 'conditional',
       })
       break
     case 'prevent-cookie-active-next-phase':
@@ -291,6 +366,7 @@ const extractEffect = (
     case 'prevent-opponent-damage':
     case 'prevent-opponent-hp-gain':
     case 'prevent-opponent-on-play':
+    case 'replace-opponent-on-play':
     case 'prevent-opponent-battle-movement':
     case 'prevent-effect-damage':
       addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'control', {
@@ -310,10 +386,11 @@ const extractEffect = (
       })
       break
     case 'support-to-trash':
-      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'move', {
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, effect.side === 'opponent' ? 'control' : 'move', {
         sourceZone: 'support',
         destinationZone: 'trash',
-        tags: ['support', 'trash'],
+        target: { side: effect.side ?? 'self', min: effect.optional ? 0 : effect.amount, max: effect.amount },
+        tags: effect.side === 'opponent' ? ['opponent-board'] : ['support', 'trash'],
       })
       break
     case 'battle-to-support':
@@ -338,10 +415,13 @@ const extractEffect = (
       })
       break
     case 'deck-to-trash':
-      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'move', {
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, options.opponentMillControl && effect.side === 'opponent' ? 'control' : 'move', {
         sourceZone: 'deck',
         destinationZone: 'trash',
-        tags: ['trash'],
+        ...(options.opponentMillControl && effect.side === 'opponent' ? { target: { side: 'opponent' as const } } : {}),
+        tags: options.opponentMillControl && effect.side === 'opponent'
+          ? (card.cardColor ?? card.energyColor) === 'purple' ? ['opponent-deck', 'opponent-trash'] : ['opponent-deck']
+          : ['trash'],
       })
       break
     case 'break-to-trash':
@@ -420,7 +500,7 @@ const extractEffect = (
       })
       if (effect.kind === 'trash-to-deck-all') {
         effect.thenEffects?.forEach((child, childIndex) =>
-          extractEffect(result, card, cardIndex, effectSource, child, [...effectPath, childIndex]),
+          extractEffect(result, card, cardIndex, effectSource, child, [...effectPath, childIndex], options),
         )
       }
       break
@@ -491,7 +571,7 @@ const extractEffect = (
     case 'choose-one':
       effect.modes.forEach((mode, modeIndex) =>
         mode.effects.forEach((child, childIndex) =>
-          extractEffect(result, card, cardIndex, effectSource, child, [...effectPath, modeIndex, childIndex]),
+          extractEffect(result, card, cardIndex, effectSource, child, [...effectPath, modeIndex, childIndex], options),
         ),
       )
       break
@@ -500,7 +580,7 @@ const extractEffect = (
         extractEffect(result, card, cardIndex, {
           ...effectSource,
           cost: effect.cost as AbilityCost,
-        }, child, [...effectPath, childIndex]),
+        }, child, [...effectPath, childIndex], options),
       )
       break
     case 'deferred-end-of-turn':
@@ -508,7 +588,7 @@ const extractEffect = (
         extractEffect(result, card, cardIndex, {
           ...effectSource,
           timing: 'end-phase',
-        }, child, [...effectPath, childIndex]),
+        }, child, [...effectPath, childIndex], options),
       )
       break
     case 'opponent-break-to-trash-then-battle-to-break':
@@ -523,7 +603,7 @@ const extractEffect = (
         supported: false,
       })
   }
-  addConditionalEvidence(result, card, cardIndex, effectSource, effect, effectPath, result.slice(start))
+  addConditionalEvidence(result, card, cardIndex, effectSource, effect, effectPath, result.slice(start), options)
 }
 
 const addMarker = (
@@ -551,13 +631,15 @@ const extractEffects = (
   cardIndex: number,
   source: EffectSource,
   effects: readonly CardEffect[],
+  options: CapabilityExtractionOptions,
 ) => effects.forEach((effect, effectIndex) =>
-  extractEffect(capabilities, card, cardIndex, source, effect, [effectIndex]),
+  extractEffect(capabilities, card, cardIndex, source, effect, [effectIndex], options),
 )
 
 export const extractCardCapabilities = (
   card: GameCard,
   cardIndex = 0,
+  options: CapabilityExtractionOptions = {},
 ): CardCapabilityModel => {
   const capabilities: CapabilityEvidence[] = []
   // Runtime `card.effects` is a display／fallback representation. Cards with a
@@ -572,14 +654,14 @@ export const extractCardCapabilities = (
       source: 'card-effect',
       timing: 'other',
       cost: null,
-    }, card.effects)
+    }, card.effects, options)
   }
   if (card.type === 'cookie' && card.attackEffects) {
     extractEffects(capabilities, card, cardIndex, {
       source: 'attack',
       timing: 'attack',
       cost: null,
-    }, card.attackEffects)
+    }, card.attackEffects, options)
   }
   if (card.skill) {
     const timing = sourceTiming(card.skill)
@@ -590,11 +672,21 @@ export const extractCardCapabilities = (
       source: 'skill',
       timing,
       cost: card.skill.cost,
-    }, card.skill.effects)
+    }, card.skill.effects, options)
+    if (card.skill.onPlayEffects) {
+      extractEffects(capabilities, card, cardIndex, {
+        source: 'skill', timing: 'on-play', cost: card.skill.onPlayCost ?? {},
+      }, card.skill.onPlayEffects, options)
+    }
+    if (card.skill.passiveEffects) {
+      extractEffects(capabilities, card, cardIndex, {
+        source: 'skill', timing: 'passive', cost: null,
+      }, card.skill.passiveEffects, options)
+    }
     if (card.skill.faintEffects) {
       extractEffects(capabilities, card, cardIndex, {
         source: 'skill', timing: 'faint', cost: card.skill.faintCost ?? card.skill.cost,
-      }, card.skill.faintEffects)
+      }, card.skill.faintEffects, options)
     }
   }
   if (card.flip) {
@@ -603,7 +695,7 @@ export const extractCardCapabilities = (
       source: 'flip',
       timing: 'flip',
       cost: card.flip.cost,
-    }, card.flip.effects)
+    }, card.flip.effects, options)
   }
   if (card.trap) {
     addMarker(capabilities, card, cardIndex, 'trap', 'opponent-attack', 'trap', card.trap.cost)
@@ -611,21 +703,21 @@ export const extractCardCapabilities = (
       source: 'trap',
       timing: 'opponent-attack',
       cost: card.trap.cost,
-    }, card.trap.effects)
+    }, card.trap.effects, options)
   }
   if (card.item) {
     extractEffects(capabilities, card, cardIndex, {
       source: 'item',
       timing: 'activate',
       cost: card.item.cost,
-    }, card.item.effects)
+    }, card.item.effects, options)
   }
   if (card.stageAbility) {
     extractEffects(capabilities, card, cardIndex, {
       source: 'stage',
       timing: sourceTiming(card.stageAbility),
       cost: card.stageAbility.cost,
-    }, card.stageAbility.effects)
+    }, card.stageAbility.effects, options)
   }
   const unsupportedEffectKinds = capabilities
     .filter((capability) => capability.kind === 'unsupported')
@@ -635,4 +727,5 @@ export const extractCardCapabilities = (
 
 export const extractDeckCapabilities = (
   cards: readonly GameCard[],
-): CardCapabilityModel[] => cards.map((card, cardIndex) => extractCardCapabilities(card, cardIndex))
+  options: CapabilityExtractionOptions = {},
+): CardCapabilityModel[] => cards.map((card, cardIndex) => extractCardCapabilities(card, cardIndex, options))
