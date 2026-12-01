@@ -166,9 +166,10 @@ describe('BS9-071～118 candidate-isolated conversion and rules', { timeout: 30_
     for (const cardNumber of ['BS9-088', 'BS9-088@1', 'BS9-088@2']) {
       expect(extraCandidate(cardNumber)).toMatchObject({
         extraDeckPlayMode: 'awaken',
-        playRequirement: { kind: 'cookie-placed-from-battle-to-deck-this-turn', side: 'self' },
-        awakenRequirement: { targetName: 'Pure Vanilla Cookie', playedFrom: 'break' },
-        skill: { trigger: 'on-play', effects: [{ kind: 'reveal-top-deck', match: { energyColor: 'blue', level: 2 }, effects: [{ kind: 'gain-hp', amount: 2, thenEffects: [{ kind: 'draw-up-to', max: 2 }] }] }] },
+        playRequirement: { kind: 'cookie-placed-from-battle-to-deck-bottom-this-turn', side: 'self' },
+        awakenRequirement: { targetName: 'Pure Vanilla Cookie', allowPriorTurnTarget: true },
+        awakenHpBonus: 0,
+        skill: { trigger: 'on-play', effects: [{ kind: 'reveal-top-deck', match: { energyColor: 'blue', level: 2 }, effects: [{ kind: 'gain-hp', amount: 2 }, { kind: 'draw-up-to', max: 2 }] }] },
         attackEffects: [{ kind: 'optional-cost-attack', cost: { energy: { blue: 1 } }, effects: [{ kind: 'gain-hp', amount: 1 }] }],
       })
     }
