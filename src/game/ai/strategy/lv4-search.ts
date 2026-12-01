@@ -1,17 +1,23 @@
 import type { PlayerActionCommand } from '../../commands'
 import type { PlayerView } from '../../player-view'
 import type { GameState, PlayerId } from '../../types'
-import type { ActionIdentity, ActionScoreBreakdown } from './action-score'
+import {
+  applyAttackTempoPenalty,
+  type ActionIdentity,
+  type ActionScoreBreakdown,
+} from './action-score'
 import type { OpponentResponseEstimate } from './opponent-response'
 import type { DefensiveReserveAssessment } from './defensive-reserve'
 import type { EndgameSurvivalAssessment } from './endgame-survival'
 import type { TournamentExperienceAdjustment } from './tournament-experience'
 import {
   actionIdentityFromCommand,
+  capabilityTimingFromCommand,
   createLv3ContextForView,
   scoreLv3ActionCandidate,
 } from './lv3-strategy'
 import type { KnowledgeState } from './knowledge-state'
+import { isLowOutputCardActionEligible } from './low-output-card-action'
 import {
   assessResourceReservation,
   deriveResourceReservation,
@@ -25,6 +31,7 @@ import {
 import {
   deriveTacticalPlan,
   findVisibleSelfCard,
+  isPotentialSetupCandidateEligible,
   type ActionablePayoffSource,
   type TacticalPlan,
 } from './tactical-plans'
@@ -56,6 +63,15 @@ export const DEFAULT_LV5_SEARCH_OPTIONS: Readonly<Lv4SearchOptions> = {
 }
 
 export interface Lv4SearchHooks {
+  /** Public root policy, applied only after equal primary scores. */
+  compareEqualRootCommands?: (
+    left: PlayerActionCommand | null,
+    right: PlayerActionCommand | null,
+  ) => number
+  /** Root policy opt-in; never inferred from a later simulated phase. */
+  opponentMillControl?: boolean
+  /** 規則層確認可用、但核心 command 列舉未包含的公開能力。 */
+  getAdditionalActionablePayoffs?: (state: GameState, playerId: PlayerId) => readonly ActionablePayoffSource[]
   getLegalCommands: (
     state: GameState,
     playerId: PlayerId,
@@ -65,12 +81,6 @@ export interface Lv4SearchHooks {
     command: PlayerActionCommand,
   ) => GameState
   createPlayerView: (state: GameState, playerId: PlayerId) => PlayerView
-  previewMandatoryExtraView?: (
-    before: GameState,
-    after: GameState,
-    playerId: PlayerId,
-    command: PlayerActionCommand,
-  ) => PlayerView | null
   /** 僅以 PlayerView 給出公開盤面值。 */
   scorePublicView: (view: PlayerView) => number
   /** 保留 R8～R11／既有風險修正；不得讀取隱藏卡面。 */
@@ -94,6 +104,14 @@ export interface Lv4SearchHooks {
     declaredState: GameState,
     command: PlayerActionCommand,
   ) => number | undefined
+  /** Optional public-only snapshot after a mandatory EXTRA payment; the real
+   * search state remains pending and is never advanced through this preview. */
+  previewMandatoryExtraView?: (
+    beforeState: GameState,
+    afterState: GameState,
+    playerId: PlayerId,
+    command: PlayerActionCommand,
+  ) => PlayerView | null
   /** Conditional public normal-damage allocation; never settles response effects. */
   attackAllocation?: (
     state: GameState,
@@ -116,6 +134,8 @@ export interface Lv4SearchHooks {
     command: PlayerActionCommand,
     tacticalPlan: TacticalPlan,
   ) => number
+  /** Optional benchmark-only override for Lv.5's existing attack-tempo signal. */
+  attackTempoPenalty?: number
   /** Lv.5 的公開回應 Min 節點；Lv.4 對照組不提供此 hook。 */
   opponentResponseMinimax?: (
     view: PlayerView,
@@ -176,10 +196,31 @@ export interface Lv4SearchStep {
   strategicScore: number
   reservation: ResourceReservationAssessment
   relativeScore: number
+  /** Score delta from the search hook's public-view evaluator for this step. */
+  publicViewScoreDelta: number
   opponentResponse?: OpponentResponseEstimate
   defensiveReserve?: DefensiveReserveAssessment
   endgameSurvival?: EndgameSurvivalAssessment
   tournamentExperience?: TournamentExperienceAdjustment
+}
+
+export interface Lv4RootCommandScore {
+  actionKind: string
+  relativeScore: number
+  /** Score delta from the search hook's public-view evaluator. */
+  publicViewScoreDelta: number
+  contributions: readonly Pick<ActionScoreBreakdown['contributions'][number], 'id' | 'amount'>[]
+  selected: boolean
+}
+
+export interface Lv4RootCommandScoreDiagnostics {
+  evaluatedRootCommandCount: number
+  rootCommandEnumerationComplete: boolean
+  topCommands: readonly Lv4RootCommandScore[]
+  selectedCommandInTop8: boolean
+  selectedRank?: number
+  selectedVsTopScoreMargin?: number
+  selectedCommand?: Lv4RootCommandScore
 }
 
 interface SearchNode {
@@ -195,12 +236,22 @@ interface SearchNode {
   canExpand: boolean
 }
 
+interface RootCommandScoreCandidate {
+  command: PlayerActionCommand
+  commandKey: string
+  actionKind: string
+  relativeScore: number
+  publicViewScoreDelta: number
+  contributions: readonly Pick<ActionScoreBreakdown['contributions'][number], 'id' | 'amount'>[]
+}
+
 export interface Lv4SearchResult {
   firstCommand: PlayerActionCommand | null
   firstStep: Lv4SearchStep | null
   relativeScore: number
   plan: Lv4PlanProgress
   telemetry: Lv4SearchTelemetry
+  rootCommandScoreDiagnostics?: Lv4RootCommandScoreDiagnostics
 }
 
 const initialPlan = (): Lv4PlanProgress => ({
@@ -212,9 +263,18 @@ const initialPlan = (): Lv4PlanProgress => ({
   activeComboPlanIds: [],
 })
 
-const compareNodes = (left: SearchNode, right: SearchNode): number => {
+const compareNodes = (left: SearchNode, right: SearchNode, hooks?: Lv4SearchHooks): number => {
   if (left.score !== right.score) return right.score - left.score
-  return left.pathTieBreakKey.localeCompare(right.pathTieBreakKey)
+  const tie = hooks?.compareEqualRootCommands?.(left.firstCommand, right.firstCommand) ?? 0
+  return tie || left.pathTieBreakKey.localeCompare(right.pathTieBreakKey)
+}
+
+const compareRootCommandScores = (
+  left: RootCommandScoreCandidate,
+  right: RootCommandScoreCandidate,
+): number => {
+  if (left.relativeScore !== right.relativeScore) return right.relativeScore - left.relativeScore
+  return left.commandKey.localeCompare(right.commandKey)
 }
 
 const sourceCardId = (
@@ -264,8 +324,11 @@ export const selectLv4StrategicContribution = (
     contribution.id === 'opponent-response-minimax' ||
     contribution.id === 'defensive-reserve' ||
     contribution.id === 'endgame-survival' ||
+    contribution.id === 'mill-refresh' ||
+    contribution.id === 'pending-hand-disruption' ||
     contribution.id === 'support-cost-followup' ||
     contribution.id === 'support-reentry-followup' ||
+    contribution.id === 'self-trash-replacement-followup' ||
     contribution.id === 'on-play-followup' ||
     contribution.id === 'attack-allocation' ||
     contribution.id === 'conditional-attack-aftereffect' ||
@@ -352,9 +415,9 @@ const actionablePayoffSources = (
   view: PlayerView,
   commands: readonly PlayerActionCommand[],
 ): ActionablePayoffSource[] => commands.flatMap((command) => {
-  const identity = actionIdentityFromCommand(command)
+  const identity = actionIdentityFromCommand(command, view)
   const source = findVisibleSelfCard(view, identity.sourceInstanceId)
-  return source ? [{ cardId: source.id, actionKind: identity.kind }] : []
+  return source ? [{ cardId: source.id, actionKind: identity.kind, timing: capabilityTimingFromCommand(command), sourceInstanceId: identity.sourceInstanceId }] : []
 })
 
 const updateTelemetryForStep = (
@@ -419,6 +482,62 @@ export const searchLv4Commands = (
   }]
   let best: SearchNode | null = null
   let nodeLimitReached = false
+  let evaluatedRootCommandCount = 0
+  let rootCommandEnumerationComplete = false
+  const rootCommandScoreCandidates: RootCommandScoreCandidate[] = []
+
+  const rootCommandScoreDiagnostics = (
+    selectedCommand: PlayerActionCommand | null,
+    selectedStep: Lv4SearchStep | null,
+  ): Lv4RootCommandScoreDiagnostics | undefined => {
+    if (evaluatedRootCommandCount === 0) return undefined
+    const retainedSelectedCandidate = selectedCommand
+      ? rootCommandScoreCandidates.find((candidate) => candidate.command === selectedCommand)
+      : undefined
+    const selectedFallbackCandidate = selectedCommand && selectedStep
+      ? {
+          command: selectedCommand,
+          commandKey: selectedStep.actionScore.tieBreakKey,
+          actionKind: selectedCommand.kind,
+          relativeScore: selectedStep.relativeScore,
+          publicViewScoreDelta: selectedStep.publicViewScoreDelta,
+          contributions: selectedStep.actionScore.contributions.map(({ id, amount }) => ({ id, amount })),
+        }
+      : undefined
+    const selectedCandidate = retainedSelectedCandidate ?? selectedFallbackCandidate
+    const selectedKey = selectedCandidate?.commandKey
+    const toSummary = (candidate: RootCommandScoreCandidate): Lv4RootCommandScore => ({
+      actionKind: candidate.actionKind,
+      relativeScore: candidate.relativeScore,
+      publicViewScoreDelta: candidate.publicViewScoreDelta,
+      contributions: candidate.contributions,
+      selected: candidate === selectedCandidate ||
+        (selectedKey !== undefined && candidate.commandKey === selectedKey),
+    })
+    const topCommands = rootCommandScoreCandidates
+      .slice()
+      .sort(compareRootCommandScores)
+      .slice(0, 8)
+    const selectedRank = topCommands.findIndex((candidate) =>
+      candidate === selectedCandidate ||
+      (selectedKey !== undefined && candidate.commandKey === selectedKey),
+    ) + 1
+    const selectedCommandInTop8 = selectedRank > 0
+    const topCommand = topCommands[0]
+    return {
+      evaluatedRootCommandCount,
+      rootCommandEnumerationComplete,
+      topCommands: topCommands.map(toSummary),
+      selectedCommandInTop8,
+      ...(selectedCommandInTop8 ? { selectedRank } : {}),
+      ...(selectedCandidate && topCommand
+        ? { selectedVsTopScoreMargin: selectedCandidate.relativeScore - topCommand.relativeScore }
+        : {}),
+      ...(selectedCandidate && !selectedCommandInTop8
+        ? { selectedCommand: toSummary(selectedCandidate) }
+        : {}),
+    }
+  }
 
   const timedOut = (): boolean => now() >= deadline
 
@@ -433,6 +552,7 @@ export const searchLv4Commands = (
         relativeScore: 0,
         plan: initialPlan(),
         telemetry,
+        rootCommandScoreDiagnostics: rootCommandScoreDiagnostics(null, null),
       }
     }
 
@@ -452,6 +572,7 @@ export const searchLv4Commands = (
           relativeScore: 0,
           plan: initialPlan(),
           telemetry,
+          rootCommandScoreDiagnostics: rootCommandScoreDiagnostics(null, null),
         }
       }
 
@@ -475,6 +596,7 @@ export const searchLv4Commands = (
             relativeScore: 0,
             plan: initialPlan(),
             telemetry,
+            rootCommandScoreDiagnostics: rootCommandScoreDiagnostics(null, null),
           }
         }
         if (telemetry.nodesGenerated >= config.maxNodes) {
@@ -486,14 +608,19 @@ export const searchLv4Commands = (
           const afterState = hooks.applyCommand(node.state, command)
           const preview = hooks.previewMandatoryExtraView?.(node.state, afterState, playerId, command)
           const afterView = preview ?? hooks.createPlayerView(afterState, playerId)
-          const afterIsSafeToExpand = !preview && canSafelyExpand(node.view, afterView)
+          // A preview is only a view of a paid EXTRA; afterState still has the
+          // unresolved payment. Never enumerate commands from that mismatched
+          // state as if they belonged to the previewed board.
+          const hiddenInformationSafe = canSafelyExpand(node.view, afterView)
+          const afterIsSafeToExpand = !preview && hiddenInformationSafe
           // 抽到原先未知的己方手牌後，不在搜尋中列舉下一步；這同時避免把
           // 尚未得知的卡誤標成已可兌現的 payoff。
           const afterCommands = afterIsSafeToExpand
             ? hooks.getLegalCommands(afterState, playerId)
             : []
           const afterActionablePayoffs = hooks.strictComboActionability
-            ? actionablePayoffSources(afterView, afterCommands)
+            ? [...actionablePayoffSources(afterView, afterCommands),
+              ...(afterIsSafeToExpand ? hooks.getAdditionalActionablePayoffs?.(afterState, playerId) ?? [] : [])]
             : undefined
           const preferredComboPlanId = node.plan.activeComboPlanIds[0] ??
             (node.depth === 0 ? hooks.preferredComboPlanId : undefined)
@@ -501,9 +628,11 @@ export const searchLv4Commands = (
             ? {
                 actionablePayoffSources: afterActionablePayoffs,
                 preferredComboPlanId,
+              sourceTiming: preview ? 'other' : capabilityTimingFromCommand(command),
+              sourceInstanceId: actionIdentityFromCommand(command, node.view).sourceInstanceId,
               }
             : undefined
-          const identity = actionIdentityFromCommand(command)
+          const identity = actionIdentityFromCommand(command, node.view)
           const tournamentExperience = hooks.tournamentExperienceBonus?.(
             node.view,
             identity,
@@ -526,7 +655,7 @@ export const searchLv4Commands = (
             identity.kind,
           )
           const endgameSurvivalAdjustment = endgameSurvival?.adjustment ?? 0
-          const context = createLv3ContextForView(node.view, knowledgeState)
+          const context = createLv3ContextForView(node.view, knowledgeState, hooks.opponentMillControl)
           const scored = scoreLv3ActionCandidate(context, node.view, {
             value: command,
             identity,
@@ -540,6 +669,10 @@ export const searchLv4Commands = (
               hooks.conditionalAttackAftereffectValue?.(node.state, afterState, command),
             tacticalPlanOptions,
           })
+          const scoredBreakdown = applyAttackTempoPenalty(
+            scored.breakdown,
+            hooks.attackTempoPenalty,
+          )
           const sourceId = sourceCardId(node.view, identity.sourceInstanceId)
           const tacticalPlan = deriveTacticalPlan(
             context,
@@ -549,6 +682,24 @@ export const searchLv4Commands = (
             identity.kind,
             tacticalPlanOptions,
           )
+          if (node.depth === 0 && isPotentialSetupCandidateEligible(tacticalPlan)) {
+            telemetry.potentialSetupEligibleRootCommands =
+              (telemetry.potentialSetupEligibleRootCommands ?? 0) + 1
+          }
+          if (node.depth === 0 && isLowOutputCardActionEligible(
+            identity.kind,
+            afterState,
+            node.view,
+            afterView,
+            commands,
+            afterCommands,
+            tacticalPlan,
+            afterIsSafeToExpand,
+          )) {
+            telemetry.lowOutputCardActionEligibleRootCommands =
+              (telemetry.lowOutputCardActionEligibleRootCommands ?? 0) + 1
+            telemetry.lowOutputCardActionEligibleRootDecision = true
+          }
           const deploymentTempoBonus = hooks.deploymentTempoBonus?.(
             node.state,
             afterState,
@@ -618,12 +769,12 @@ export const searchLv4Commands = (
             0,
           )
           const actionScore: ActionScoreBreakdown = extraTotal === 0
-            ? scored.breakdown
+            ? scoredBreakdown
             : {
-                ...scored.breakdown,
-                total: scored.breakdown.total + extraTotal,
+                ...scoredBreakdown,
+                total: scoredBreakdown.total + extraTotal,
                 contributions: [
-                  ...scored.breakdown.contributions,
+                  ...scoredBreakdown.contributions,
                   ...extraContributions,
                 ],
               }
@@ -647,12 +798,26 @@ export const searchLv4Commands = (
             rewardConfirmedSetup: hooks.strictComboActionability,
           })
           const strategicScore = selectLv4StrategicContribution(actionScore)
+          const publicViewScoreDelta = hooks.scorePublicView(afterView) - hooks.scorePublicView(node.view)
           const relativeScore =
-            hooks.scorePublicView(afterView) - hooks.scorePublicView(node.view) +
+            publicViewScoreDelta +
             hooks.legacyStepBonus(node.state, afterState, playerId, command) +
             strategicScore +
             reservationAssessment.amount +
             progressed.completionBonus
+          if (node.depth === 0) {
+            evaluatedRootCommandCount += 1
+            rootCommandScoreCandidates.push({
+              command,
+              commandKey: scored.breakdown.tieBreakKey,
+              actionKind: command.kind,
+              relativeScore,
+              publicViewScoreDelta,
+              contributions: actionScore.contributions.map(({ id, amount }) => ({ id, amount })),
+            })
+            rootCommandScoreCandidates.sort(compareRootCommandScores)
+            if (rootCommandScoreCandidates.length > 8) rootCommandScoreCandidates.pop()
+          }
           const step: Lv4SearchStep = {
             command,
             tacticalPlan,
@@ -663,13 +828,14 @@ export const searchLv4Commands = (
             strategicScore,
             reservation: reservationAssessment,
             relativeScore,
+            publicViewScoreDelta,
             opponentResponse,
             defensiveReserve,
             endgameSurvival,
             tournamentExperience,
           }
           const canExpand = afterIsSafeToExpand
-          if (!canExpand) telemetry.hiddenInformationStops += 1
+          if (!hiddenInformationSafe) telemetry.hiddenInformationStops += 1
           const pathTieBreakKey = node.pathTieBreakKey
             ? `${node.pathTieBreakKey}>${scored.breakdown.tieBreakKey}`
             : scored.breakdown.tieBreakKey
@@ -689,7 +855,7 @@ export const searchLv4Commands = (
           telemetry.nodesGenerated += 1
           telemetry.maxDepthReached = Math.max(telemetry.maxDepthReached, child.depth)
           next.push(child)
-          if (!best || compareNodes(child, best) < 0) best = child
+          if (!best || compareNodes(child, best, hooks) < 0) best = child
         } catch {
           // 只接受規則層能套用的 command；失敗候選不進入搜尋。
         }
@@ -697,8 +863,10 @@ export const searchLv4Commands = (
       if (nodeLimitReached) break
     }
 
+    if (depth === 0 && !nodeLimitReached) rootCommandEnumerationComplete = true
+
     if (next.length === 0) break
-    next.sort(compareNodes)
+    next.sort((left, right) => compareNodes(left, right, hooks))
     telemetry.nodesPruned += Math.max(0, next.length - config.beamWidth)
     frontier = next.slice(0, config.beamWidth)
     if (nodeLimitReached || frontier.every((node) => node.isTerminal || !node.canExpand)) {
@@ -716,5 +884,9 @@ export const searchLv4Commands = (
     relativeScore: best?.score ?? 0,
     plan: best?.plan ?? initialPlan(),
     telemetry,
+    rootCommandScoreDiagnostics: rootCommandScoreDiagnostics(
+      best?.firstCommand ?? null,
+      best?.firstStep ?? null,
+    ),
   }
 }

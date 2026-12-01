@@ -1143,11 +1143,15 @@ const selectTrapEffectTargets = (
     return []
   }
 
+  if (effect.kind === 'trash-to-battle') {
+    // This trap selection is deferred until the pending battle continuation.
+    return []
+  }
+
   const cardSelection =
     effect.kind === 'support-to-trash' ||
     effect.kind === 'break-to-battle' ||
     effect.kind === 'support-to-battle' ||
-    effect.kind === 'trash-to-battle' ||
     effect.kind === 'trash-to-support' ||
     effect.kind === 'trash-to-hand' ||
     effect.kind === 'equipped-to-hp' ||
@@ -1659,7 +1663,30 @@ export const handleAiPendingBattle = (
         ? getTrapDamageTradeValue(state, playerId, bestCandidate)
         : 0
       const skipThreshold = standaloneDamageValue > 0 ? 0 : TRAP_SKIP_THRESHOLD
-      if (bestScore < skipThreshold) {
+      const defenderForConservation = level === 5 && bestCandidate?.trap && standaloneDamageValue === 0
+        ? state.players[battle.defenderPlayerId].battleArea.find(
+            (c) => c.card.instanceId === battle.targetInstanceId,
+          )
+        : undefined
+      const attackerDamageForConservation = defenderForConservation
+        ? getAttackDamageAgainst(state, battle.attackerInstanceId, battle.targetInstanceId)
+        : 0
+      const hpAfterUnblockedHit = defenderForConservation
+        ? defenderForConservation.hpCards.length - attackerDamageForConservation
+        : 0
+      const isPureMitigationTrap = Boolean(
+        bestCandidate?.trap?.effects.length &&
+        bestCandidate.trap.effects.every(
+          (effect) => effect.kind === 'modify-attack',
+        ),
+      )
+      const trapTrashesOwnCookie = Boolean(bestCandidate?.trap?.cost.trashBattleCookie?.count)
+      const shouldConserveTrapForLethal =
+        level === 5 &&
+        isPureMitigationTrap &&
+        hpAfterUnblockedHit >= 1 &&
+        trapTrashesOwnCookie
+      if (bestScore < skipThreshold || shouldConserveTrapForLethal) {
         trapCard = undefined
       } else {
         trapCard = bestCandidate

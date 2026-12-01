@@ -3,7 +3,9 @@ import { getAttackDamageAgainst, isOpponentDamagePrevented } from '../effects'
 import { getEffectTargetCandidates } from '../effects/targeting'
 import { getCookieEffectiveHp, getCookieEffectiveLevel, getOpponentId } from '../helpers'
 import { maskGameStateForViewer } from '../masked-state'
-import { getEnergyCostTotal } from '../energy'
+import { getAttackEnergyCostForState, getEnergyCostTotal, selectEnergyPayment } from '../energy'
+import { createPlayerView } from '../player-view'
+import { assessPublicCondition } from './strategy/public-condition'
 import { getHpToTrashCostCandidates } from '../skills'
 import type { AbilityCost, CardEffect, EffectContext, GameState } from '../types'
 import { getPublicEffectDamageByTarget } from './public-effect-damage'
@@ -187,6 +189,7 @@ export const forecastPublicAttackAftereffectValue = (
   state: GameState,
   declaredState: GameState,
   command: AttackCommand,
+  options: { yellowPaidPublicThen?: boolean } = {},
 ): number => {
   const pendingBattle = declaredState.pendingBattle
   const opponentId = getOpponentId(command.playerId)
@@ -207,6 +210,63 @@ export const forecastPublicAttackAftereffectValue = (
     pendingBattle.attackEffectIndex !== 0 ||
     pendingBattle.attackEffects.length !== 1
   ) return 0
+
+  // Yellow Lv.5 may separately estimate a single paid damage Then whose own
+  // Break threshold and legal targets are public. The real battle still
+  // resolves its trap/FLIP window and optional payment normally.
+  if (options.yellowPaidPublicThen) {
+    const effect = pendingBattle.attackEffects[0]
+    if (effect?.kind === 'optional-cost-attack' &&
+        effect.resolution !== 'ability' && !effect.mandatory &&
+        effect.sourceEnergy === undefined && !effect.payBeforeCondition &&
+        !('condition' in effect && effect.condition) && effect.effects.length === 1 &&
+        Object.entries(effect.cost).every(([key, value]) => key === 'energy' || value === undefined || value === false || value === 0) &&
+        (effect.cost.energy?.yellow ?? 0) > 0) {
+      const damage = effect.effects[0]
+      if (damage?.kind === 'damage' && damage.condition?.kind === 'break-level-at-least' &&
+          damage.target.side === 'opponent' &&
+          damage.target.min === 0 && damage.target.max === 1 && !damage.target.attackTargetOnly) {
+        const masked = maskGameStateForViewer({ ...declaredState, commandLog: undefined }, command.playerId)
+        const attacker = masked.players[command.playerId].battleArea.find(c => c.card.instanceId === command.attackerInstanceId)
+        const defender = masked.players[opponentId].battleArea.find(c => c.card.instanceId === command.targetInstanceId)
+        if (!attacker || !defender) return 0
+        const level = getCookieEffectiveLevel(attacker)
+        if (defender.card.skill?.battleOpponentAttackEffectPrevention?.level === level ||
+            pendingBattle.attackEffectPreventions?.some(p => p.playerId === command.playerId && p.level === level)) return 0
+        const projected = projectNormalAttackDamage(masked, command)
+        if (!projected || assessPublicCondition(createPlayerView(projected, command.playerId), damage.condition, command.attackerInstanceId).state !== 'met') return 0
+        if (!effect.cost.energy) return 0
+        const payment = selectEnergyPayment(effect.cost.energy, projected.players[command.playerId].supportArea)
+        if (!payment) return 0
+        // Do not reward the optional payment when it consumes the support that
+        // another ready Cookie needs for an otherwise affordable attack.
+        const paidIds = new Set(payment)
+        const supports = projected.players[command.playerId].supportArea
+        const afterPayment = supports.map(support => paidIds.has(support.card.instanceId)
+          ? { ...support, rested: true } : support)
+        const preventsAnotherAttack = projected.players[command.playerId].battleArea.some(cookie => {
+          if (cookie.rested || cookie.card.instanceId === command.attackerInstanceId) return false
+          const cost = getAttackEnergyCostForState(projected, cookie.card.instanceId)
+          return Boolean(selectEnergyPayment(cost, supports)) && !selectEnergyPayment(cost, afterPayment)
+        })
+        if (preventsAnotherAttack) return 0
+        const context: EffectContext = { sourcePlayerId: command.playerId, sourceInstanceId: command.attackerInstanceId }
+        // Only credit a follow-up that finishes the original defender. A
+        // different target is a separate future choice after the response
+        // window and was overvalued in paired losses.
+        const target = getEffectTargetCandidates(projected, context, damage.target)
+          .find(candidate => candidate.card.instanceId === command.targetInstanceId)
+        if (!target) return 0
+        const hp = getCookieEffectiveHp(target)
+        const amount = getPublicEffectDamageByTarget(projected, command.playerId, context, damage, [target.card.instanceId])?.get(target.card.instanceId) ?? 0
+        if (hp <= 0 || amount < hp) return 0
+        const best = hp * DAMAGE_VALUE_PER_HP + KNOCKOUT_BONUS
+        // Active support has value in the existing public evaluator; count the
+        // mandatory separate payment once and never count the Cookie itself.
+        return Math.round(Math.max(0, best - payment.length * 10) * OPTIONAL_BRANCH_WEIGHT)
+      }
+    }
+  }
 
   const supported = getSupportedAttackAftereffect(pendingBattle.attackEffects[0]!)
   if (!supported) return 0

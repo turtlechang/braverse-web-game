@@ -1,20 +1,31 @@
-import { applyGameCommand, hasActiveEffectOrder, type AttackCommand, type PlayerActionCommand } from '../commands'
-import { getStageActivationSource } from '../card-abilities'
-import { createPublicAttackAllocationForecast } from './attack-allocation'
+import { commandFromLogEntry } from '../replay'
+import { applyGameCommand, getPendingDecision, hasActiveEffectOrder, type AttackCommand, type PlayerActionCommand } from '../commands'
+import { canActivateStage, getStageActivationSource } from '../card-abilities'
+import { createPublicAttackAllocationForecast, hasKnownColorComposition } from './attack-allocation'
 import { forecastPublicAttackAftereffectValue } from './optional-attack-aftereffect'
+import { previewMandatoryExtraPlay, previewMandatoryExtraState } from './mandatory-extra-preview'
+import { improvesPublicExtraSurvival } from './strategy/extra-survival-exchange'
+import { scoreNextTurnBreakThreat } from './strategy/next-turn-break-threat'
+import { addsPaidExtraKnockout, extraMayReachBreakLimit, losesAvailableAttackCost, losesAvailableSkill, losesReadyAttacker } from './strategy/extra-attack-cost-conflict'
+import { searchAwakenOpportunityCost } from './strategy/awaken-opportunity'
+import { publicMillPressure, publicMillRefreshValue } from './strategy/mill-pressure'
+import { purpleDeploymentOpportunityCost, purpleUnreadyDeploymentRisk } from './purple-deployment-opportunity'
+import { mandatorySelfMillAttackRisk } from './strategy/self-mill-risk'
+import { YELLOW_BLACK_ARENA_EXPERIMENT } from './yellow-black-arena-experiment'
 import { forecastPublicSupportReentry } from './support-reentry-followup'
 import { getAttackDamageAgainst, isOpponentDamagePrevented } from '../effects'
-import { previewMandatoryExtraState } from './mandatory-extra-preview'
-import { getCookieEffectiveLevel } from '../helpers'
+import { getPlayableTrapCostOption } from '../battle'
+import { getCookieEffectiveLevel, getOpponentId } from '../helpers'
 import { getLegalTurnCommands } from '../legal-actions'
 import { canActivateCookieSkill, getActivatableSkillSources } from '../skills'
 import { maskGameStateForViewer } from '../masked-state'
+import { getRefreshCandidates, refreshDeck } from '../refresh'
 import { createPlayerView } from '../player-view'
 import { hasBlockingPending } from '../pending'
 import type { PlayerView } from '../player-view'
 import type { GameState, PlayerId } from '../types'
 import type { AiDecision } from './types'
-import type { ActionScoreBreakdown } from './strategy/action-score'
+import { scoreAction, type ActionScoreBreakdown } from './strategy/action-score'
 import {
   applyChosenTurnCommand,
   commandActionTypes,
@@ -22,6 +33,7 @@ import {
 } from './random-turn-handler'
 import {
   actionIdentityFromCommand,
+  capabilityTimingFromCommand,
   createLv3ContextForView,
   legalActionIdentityKey,
   scoreLv3ActionCandidate,
@@ -30,6 +42,7 @@ import {
 } from './strategy/lv3-strategy'
 import {
   createKnowledgeStateFromPlayerView,
+  getKnownDeckFacts,
   synchronizeKnowledgeWithPlayerView,
   type KnowledgeState,
 } from './strategy/knowledge-state'
@@ -57,6 +70,8 @@ import {
 } from './strategy/endgame-survival'
 import { scoreIntentContinuity } from './strategy/session'
 import { scoreTournamentExperience } from './strategy/tournament-experience'
+import { assessResourceReservation, deriveResourceReservation } from './strategy/resource-reservation'
+import { createGreenSupportRaceScorer } from './strategy/green-support-race'
 import {
   forecastOpponentEndgame,
   type OpponentEndgameForecast,
@@ -65,9 +80,15 @@ import {
   capabilitiesForVisibleCard,
   deriveTacticalPlan,
   findVisibleSelfCard,
+  isPotentialSetupCandidateEligible,
+  isPotentialSetupPlanSelected,
   type ActionablePayoffSource,
   type TacticalPlan,
 } from './strategy/tactical-plans'
+import { isLowOutputCardActionEligible } from './strategy/low-output-card-action'
+import { assessBreakHandoffRoot } from './strategy/break-handoff'
+import { isHandPressureRootCandidateEligible } from './strategy/hand-pressure'
+import type { AiRootCandidateScore } from './strategy/tournament-experience'
 import {
   evaluatePlayerView,
   evaluatePlayerViewBreakdown,
@@ -77,6 +98,18 @@ import {
 // 保留既有公開匯出，讓 Lv.3 測試與其他呼叫端不必改變 import 路徑。
 export { evaluatePlayerView, evaluatePlayerViewBreakdown }
 export type { PublicStateEvaluationBreakdown }
+
+/** 僅使用觀察者可見狀態，補足核心 command 列舉未包含的場景能力。 */
+export const publicStageActivationPayoffs = (
+  state: GameState,
+  playerId: PlayerId,
+): ActionablePayoffSource[] => {
+  const masked = maskGameStateForViewer(state, playerId)
+  const source = getStageActivationSource(masked, playerId)
+  if (!source || source.ownerId !== playerId || !canActivateStage(masked, playerId)) return []
+  return [{ cardId: source.stage.card.id, sourceInstanceId: source.stage.card.instanceId,
+    actionKind: 'activate-stage', timing: 'activate' }]
+}
 
 /**
  * 攻擊指令採期望值啟發式：套用後戰局停在待回應階段，直接評分
@@ -114,6 +147,7 @@ const skillEffectBonus = (
   preState: GameState,
   postState: GameState,
   playerId: PlayerId,
+  settledSelfResourcesAlreadyScored = false,
 ): number => {
   const opponentId: PlayerId =
     playerId === 'player-one' ? 'player-two' : 'player-one'
@@ -130,10 +164,19 @@ const skillEffectBonus = (
   )
   bonus += removedOpp.length * 70
 
-  // 自方獲得 HP（每張 +25）
-  const selfHpBefore = preSelf.reduce((s, c) => s + c.hpCards.length, 0)
-  const selfHpAfter = postSelf.reduce((s, c) => s + c.hpCards.length, 0)
-  bonus += Math.max(0, selfHpAfter - selfHpBefore) * 25
+  // Lv.5 resolved root abilities already include HP and hand changes in the
+  // state delta. Adding them again rewards support-return costs as card draw
+  // and can repeatedly trade the sole support for non-urgent HP padding.
+  // Forecasts and legacy levels retain their existing effect valuation.
+  if (!settledSelfResourcesAlreadyScored) {
+    const selfHpBefore = preSelf.reduce((s, c) => s + c.hpCards.length, 0)
+    const selfHpAfter = postSelf.reduce((s, c) => s + c.hpCards.length, 0)
+    bonus += Math.max(0, selfHpAfter - selfHpBefore) * 25
+
+    const handBefore = preState.players[playerId].hand.length
+    const handAfter = postState.players[playerId].hand.length
+    bonus += Math.max(0, handAfter - handBefore) * 6
+  }
 
   // 對手破壞區推進（每級 +20）
   const oppBreakBefore = preState.players[opponentId].breakArea.reduce(
@@ -145,11 +188,6 @@ const skillEffectBonus = (
     0,
   )
   bonus += Math.max(0, oppBreakAfter - oppBreakBefore) * 20
-
-  // 抽到手牌（每張 +6）
-  const handBefore = preState.players[playerId].hand.length
-  const handAfter = postState.players[playerId].hand.length
-  bonus += Math.max(0, handAfter - handBefore) * 6
 
   // 清除所有對手戰鬥區餅乾（額外 +40 戰略價值）
   if (preOpp.length > 0 && postOpp.length === 0) {
@@ -176,6 +214,44 @@ const skillEffectBonus = (
 }
 
 /** Value an affordable public On Play continuation without settling real state. */
+export const forecastPaidExtraAttack = (
+  state: GameState, playerId: PlayerId, command: PlayerActionCommand,
+  knowledgeState?: KnowledgeState,
+  before?: GameState,
+): ActionScoreBreakdown['contributions'][number] | null => {
+  if (command.kind !== 'play-extra-deck-cookie') return null
+  const extra = state.players[playerId].extraDeck?.find(card => card.instanceId === command.instanceId)
+  const blueHandExtra = extra?.cardColor === 'blue' && (extra.extraDeckPlayCost?.discardHand ?? 0) > 0 &&
+    !extra.extraDeckPlayCost?.trashBattleCookie
+  if (!extra || (extra.cardColor !== 'purple' && !blueHandExtra)) return null
+  if (blueHandExtra && (typeof extra.hp !== 'number' || extra.hp <= 0 ||
+      state.players[playerId].deck.length <= extra.hp)) return null
+  const paid = previewMandatoryExtraState(state, playerId, knowledgeState, { requireAttackPayment: true })
+  if (!paid || hasBlockingPending(paid) || (blueHandExtra && hasActiveEffectOrder(paid))) return null
+  let amount = 0
+  for (const attack of getLegalTurnCommands(paid, playerId)) {
+    if (attack.kind !== 'attack' || attack.attackerInstanceId !== command.instanceId ||
+        isOpponentDamagePrevented(paid, attack.targetInstanceId, playerId)) continue
+    amount = Math.max(amount, attackBonus(paid, playerId, attack) + lethalDetectionBonus(paid, playerId, attack))
+  }
+  // This is an alternative first attack, not a second free attack added to
+  // an existing winning line. Credit only the improvement over attacks that
+  // are already legal before paying away the material.
+  let priorAttack = 0
+  // The new blue path only compares attacks using the same information that
+  // the player can observe. Keep the existing purple path unchanged.
+  const prior = before && blueHandExtra ? maskGameStateForViewer(before, playerId) : before
+  if (prior) for (const attack of getLegalTurnCommands(prior, playerId)) {
+    if (attack.kind !== 'attack' || isOpponentDamagePrevented(prior, attack.targetInstanceId, playerId)) continue
+    priorAttack = Math.max(priorAttack, attackBonus(prior, playerId, attack) + lethalDetectionBonus(prior, playerId, attack))
+  }
+  // A pending EXTRA entry still precedes the opponent's actual responses.
+  // Keep the speculative continuation below a directly available knockout.
+  amount = Math.min(120, Math.max(0, amount - priorAttack))
+  return amount > 0 ? { id: 'on-play-followup', amount,
+    detail: '強制 EXTRA 付款後首次普通攻擊相對現有可支付攻擊的增量；未執行攻擊、陷阱、FLIP 或 Then，非保證擊倒／勝利。' } : null
+}
+
 const forecastOnPlayResourceFollowup = (
   state: GameState,
   playerId: PlayerId,
@@ -232,6 +308,71 @@ const forecastOnPlayResourceFollowup = (
     detail: '條件式登場續接：按公開資源估計傷害、抽牌張數與棄牌回收，合併登場消耗計分；未知牌面與 HP／FLIP 不視為保證收益，實際效果仍另行結算。',
   } : null
 }
+
+// Root-only support reservation, assessed from the current visible state.
+const purpleLastReplacementPenalty = (before: GameState, playerId: PlayerId, command: PlayerActionCommand): number => {
+  if (before.phase !== 'support' || command.kind !== 'place-support') return 0
+  const own = before.players[playerId], known = [...own.hand, ...own.battleArea.map(cookie => cookie.card),
+    ...own.supportArea.map(support => support.card), ...own.breakArea, ...own.discardPile, ...(own.stage ? [own.stage.card] : [])]
+  const colored = known.filter(card => (card.cardColor ?? card.energyColor) !== undefined)
+  if (colored.length < 3 || colored.filter(card => (card.cardColor ?? card.energyColor) === 'purple').length / colored.length < .6) return 0
+  const cookies = own.hand.filter(card => card.type === 'cookie' && !card.extraDeckOrigin)
+  if (cookies.length !== 1 || !own.hand.some(card => card.type !== 'cookie')) return 0
+  if (own.battleArea.length !== 1 || own.battleArea[0].hpCards.length !== 1) return 0
+  if (own.breakArea.reduce((sum, card) => sum + card.level, 0) + getCookieEffectiveLevel(own.battleArea[0]) >= 10) return 0
+  const opponent = createPlayerView(before, playerId).opponent
+  const threatened = opponent.battleArea.some(cookie => {
+    if (cookie.card.nonAttackable || cookie.card.attack <= 0) return false
+    if (!cookie.rested) return true
+    if (cookie.nextActivePhasePrevented || cookie.activePhasePreventedBySkill) return false
+    return cookie.nextActivePhaseDiscardToActivate === undefined || cookie.nextActivePhaseDiscardToActivate <= opponent.handCount
+  })
+  if (!threatened) return 0
+  if (cookies[0].instanceId === command.instanceId) return 180
+  const publicState = maskGameStateForViewer(before, playerId)
+  const payableTraps = publicState.players[playerId].hand.filter(card =>
+    card.type === 'trap' && card.trap && getPlayableTrapCostOption(publicState, playerId, card.trap, card.instanceId) !== null)
+  return payableTraps.length === 1 && payableTraps[0].instanceId === command.instanceId ? 240 : 0
+}
+
+// Only count a Refresh as certain defeat when every actual legal choice
+// immediately loses in the masked rules state. Normal Refresh exceptions,
+// including passive prevention and altered counts, remain rule-owned.
+const guaranteedFatalRefresh = (before: GameState, after: GameState, playerId: PlayerId): boolean => {
+  if (before.phase !== 'main' || after.pendingRefresh?.playerId !== playerId) return false
+  if (after.players[playerId].breakArea.reduce((n, card) => n + card.level, 0) < 9) return false
+  const masked = maskGameStateForViewer(after, playerId), choices = getRefreshCandidates(masked, playerId)
+  if (masked.players[playerId].deck.length > 0 || choices.length === 0) return false
+  // Any higher-priority pending decision could change the Refresh state first.
+  if (getPendingDecision(masked) !== null) return false
+  const passives = (id: PlayerId) => masked.players[id].battleArea.flatMap(cookie => {
+    const skill = cookie.card.skill
+    return skill?.trigger === 'passive' ? [...skill.effects, ...(skill.passiveEffects ?? [])] : []
+  })
+  if (passives(playerId).some(effect => effect.kind === 'prevent-refresh-cookie-break')) return false
+  const override = passives(getOpponentId(playerId)).find(effect => effect.kind === 'refresh-cookie-break-count')
+  const count = override?.kind === 'refresh-cookie-break-count' ? Math.max(1, override.count) : 1
+  if (choices.length < count) return false
+  return choices.every(cookie => {
+    const result = refreshDeck(masked, playerId, cookie.instanceId, cards => cards)
+    return result.status === 'finished' && result.result?.loserId === playerId && result.result.reason === 'break-level-limit'
+  })
+}
+
+/** Keep the adopted black guard's public composition and proof unchanged. */
+export const blackFatalRefresh = (before: GameState, after: GameState, playerId: PlayerId): boolean => {
+  const own = before.players[playerId]
+  const known = [...own.hand, ...own.battleArea.map(cookie => cookie.card), ...own.supportArea.map(support => support.card),
+    ...own.breakArea, ...own.discardPile, ...(own.stage ? [own.stage.card] : [])]
+  const colored = known.filter(card => (card.cardColor ?? card.energyColor) !== undefined)
+  return colored.length >= 3 && colored.filter(card => (card.cardColor ?? card.energyColor) === 'black').length / colored.length >= .6 &&
+    guaranteedFatalRefresh(before, after, playerId)
+}
+
+/** A voluntary blue/purple deployment must not pay HP with a proven fatal Refresh. */
+export const bluePurpleFatalRefresh = (before: GameState, after: GameState, playerId: PlayerId): boolean =>
+  (hasKnownColorComposition(before, playerId, 'blue') || hasKnownColorComposition(before, playerId, 'purple')) &&
+  guaranteedFatalRefresh(before, after, playerId)
 
 /** Conditional Special Play payoff after the real On Play/replacement decisions.
  * Only the masked forecast is advanced; real Trap/FLIP responses remain open.
@@ -1217,56 +1358,6 @@ export const responseRiskPenalty = (
   return penalty
 }
 
-const hasKnownBlueComposition = (state: GameState, playerId: PlayerId): boolean => {
-  const own = state.players[playerId]
-  const known = [...own.hand, ...own.battleArea.map(cookie => cookie.card),
-    ...own.supportArea.map(support => support.card), ...own.breakArea,
-    ...own.discardPile, ...(own.stage ? [own.stage.card] : [])]
-  const colors = known.flatMap(card => {
-    const color = card.cardColor ?? card.energyColor
-    return color === undefined ? [] : [color]
-  })
-  return colors.length >= 3 && colors.filter(color => color === 'blue').length / colors.length >= 0.6
-}
-
-const previewBlueExtraAttackState = (
-  state: GameState,
-  playerId: PlayerId,
-  command: PlayerActionCommand,
-  knowledgeState?: KnowledgeState,
-): GameState | null => {
-  if (command.kind !== 'play-extra-deck-cookie' ||
-      state.pendingOptionalCostAttack?.extraDeckPlayInstanceId !== command.instanceId) return null
-  const paid = previewMandatoryExtraState(state, playerId, knowledgeState, { requireAttackPayment: true })
-  return paid && !hasBlockingPending(paid) && !hasActiveEffectOrder(paid) &&
-    getLegalTurnCommands(paid, playerId).some(candidate =>
-      candidate.kind === 'attack' && candidate.attackerInstanceId === command.instanceId) ? paid : null
-}
-
-export const forecastPaidExtraAttack = (
-  state: GameState,
-  playerId: PlayerId,
-  command: PlayerActionCommand,
-  knowledgeState?: KnowledgeState,
-  before?: GameState,
-): ActionScoreBreakdown['contributions'][number] | null => {
-  if (command.kind !== 'play-extra-deck-cookie') return null
-  const paid = previewBlueExtraAttackState(state, playerId, command, knowledgeState)
-  if (!paid) return null
-  const bestAttack = (candidateState: GameState, attackerId?: string) =>
-    getLegalTurnCommands(candidateState, playerId).reduce((best, attack) => {
-      if (attack.kind !== 'attack' || (attackerId && attack.attackerInstanceId !== attackerId) ||
-          isOpponentDamagePrevented(candidateState, attack.targetInstanceId, playerId)) return best
-      return Math.max(best, attackBonus(candidateState, playerId, attack) + lethalDetectionBonus(candidateState, playerId, attack))
-    }, 0)
-  const prior = before ? bestAttack(maskGameStateForViewer(before, playerId)) : 0
-  const amount = Math.min(120, Math.max(0, bestAttack(paid, command.instanceId) - prior))
-  return amount > 0 ? {
-    id: 'on-play-followup', amount,
-    detail: '強制 EXTRA 付款後首次普通攻擊相對現有可支付攻擊的增量；未執行攻擊、陷阱、FLIP 或 Then。',
-  } : null
-}
-
 const isLv4SearchTerminal = (
   state: GameState,
   playerId: PlayerId,
@@ -1286,6 +1377,55 @@ const canContinueFromKnownHand = (
   return afterView.hand.every((card) => beforeHandIds.has(card.instanceId))
 }
 
+/** Evaluate the actual command chosen by the information-set search. */
+export const scoreAppliedSearchCommand = (
+  before: GameState,
+  after: GameState,
+  command: PlayerActionCommand,
+  strategy: AiTurnStrategy,
+): NonNullable<AiDecision['reason']> => {
+  const playerId = command.playerId
+  const beforeView = createPlayerView(before, playerId)
+  const afterView = createPlayerView(after, playerId)
+  const knowledge = strategy.knowledgeState?.observerId === playerId
+    ? synchronizeKnowledgeWithPlayerView(strategy.knowledgeState, beforeView)
+    : createKnowledgeStateFromPlayerView(beforeView)
+  const maskedBefore = maskGameStateForViewer(before, playerId)
+  const commandsBefore = getLegalTurnCommands(maskedBefore, playerId)
+  const canContinue = canContinueFromKnownHand(beforeView, afterView) && !isLv4SearchTerminal(after, playerId)
+  const commandsAfter = canContinue ? getLegalTurnCommands(maskGameStateForViewer(after, playerId), playerId) : []
+  const context = createLv3ContextForView(beforeView, knowledge,
+    hasKnownColorComposition(before, playerId, 'blue') || hasKnownColorComposition(before, playerId, 'purple'))
+  const identity = actionIdentityFromCommand(command, beforeView)
+  const source = findVisibleSelfCard(beforeView, identity.sourceInstanceId)
+  const payoffs = commandsAfter.flatMap(next => {
+    const action = actionIdentityFromCommand(next, afterView)
+    const card = findVisibleSelfCard(afterView, action.sourceInstanceId)
+    return card ? [{ cardId: card.id, sourceInstanceId: card.instanceId, actionKind: action.kind,
+      timing: capabilityTimingFromCommand(next) }] : []
+  })
+  const tacticalPlan = deriveTacticalPlan(context, beforeView, source?.id, afterView, command.kind, {
+    actionablePayoffSources: [...payoffs, ...(canContinue ? publicStageActivationPayoffs(after, playerId) : [])],
+    preferredComboPlanId: strategy.strategyMemory?.activeCombo?.planId,
+    sourceInstanceId: identity.sourceInstanceId,
+    sourceTiming: capabilityTimingFromCommand(command),
+  })
+  const publicEvaluation = evaluatePlayerViewBreakdown(afterView)
+  const actionScore = scoreAction({
+    identity, beforeView, afterView, tacticalPlan, postActionBoardScore: publicEvaluation.total,
+    deckProfile: context.deckProfile,
+    sourceCapabilities: capabilitiesForVisibleCard(context, source?.id),
+    knownDeckFactCount: getKnownDeckFacts(knowledge, playerId).length,
+    legalAttackCountBefore: commandsBefore.filter(next => next.kind === 'attack').length,
+    legalAttackCountAfter: commandsAfter.filter(next => next.kind === 'attack').length,
+    publicAttackDamage: command.kind === 'attack'
+      ? getAttackDamageAgainst(maskedBefore, command.attackerInstanceId, command.targetInstanceId)
+      : undefined,
+  })
+  return { level: 5, chosenCommandKind: command.kind, consideredCommands: commandsBefore.length,
+    tacticalPlan, actionScore, publicEvaluation }
+}
+
 const terminalRankForDecision = (
   decision: AiDecision,
   playerId: PlayerId,
@@ -1298,32 +1438,48 @@ interface Lv4RootCandidate {
   decision: AiDecision
   relativeScore: number
   tieBreakKey: string
-  actionScore: NonNullable<AiDecision['reason']>['actionScore']
+  actionScore: ActionScoreBreakdown
   telemetry: ReturnType<typeof createLv4SearchTelemetry>
   opponentResponse: OpponentResponseEstimate
   opponentEndgame: OpponentEndgameForecast
   endgameSurvival?: EndgameSurvivalAssessment
   tacticalPlan?: TacticalPlan
+  lowOutputCardActionEligible?: boolean
+  handPressureEligible?: boolean
 }
 
-const chooseBestLv4Candidate = (
+const compareLv4RootCandidates = (
+  left: Lv4RootCandidate,
+  right: Lv4RootCandidate,
+  playerId: PlayerId,
+): number => {
+  const terminalRankDelta =
+    terminalRankForDecision(left.decision, playerId) -
+    terminalRankForDecision(right.decision, playerId)
+  if (terminalRankDelta !== 0) return terminalRankDelta
+  if (left.relativeScore !== right.relativeScore) return left.relativeScore - right.relativeScore
+  return right.tieBreakKey.localeCompare(left.tieBreakKey)
+}
+
+const rankLv4RootCandidates = (
   candidates: readonly Lv4RootCandidate[],
   playerId: PlayerId,
-): Lv4RootCandidate | null => {
-  if (candidates.length === 0) return null
-  return candidates.reduce((best, candidate) => {
-    const candidateRank = terminalRankForDecision(candidate.decision, playerId)
-    const bestRank = terminalRankForDecision(best.decision, playerId)
-    if (candidateRank !== bestRank) {
-      return candidateRank > bestRank ? candidate : best
-    }
-    if (candidate.relativeScore !== best.relativeScore) {
-      return candidate.relativeScore > best.relativeScore ? candidate : best
-    }
-    return candidate.tieBreakKey.localeCompare(best.tieBreakKey) < 0
-      ? candidate
-      : best
-  })
+): Lv4RootCandidate[] => [...candidates].sort((left, right) =>
+  compareLv4RootCandidates(right, left, playerId))
+
+const summarizeLv4RootCandidate = (
+  candidate: Lv4RootCandidate,
+  beforeView: PlayerView,
+  playerId: PlayerId,
+  scoreSearchView: (view: PlayerView) => number,
+): AiRootCandidateScore => {
+  const afterView = createPlayerView(candidate.decision.state, playerId)
+  return {
+    actionKind: candidate.decision.action,
+    relativeScore: candidate.relativeScore,
+    publicEvaluationDelta: scoreSearchView(afterView) - scoreSearchView(beforeView),
+    contributions: candidate.actionScore.contributions.map(({ id, amount }) => ({ id, amount })),
+  }
 }
 
 export const handleAiTwoPlyTurnState = (
@@ -1377,32 +1533,173 @@ export const handleAiTwoPlyTurnState = (
     ? synchronizeKnowledgeWithPlayerView(strategy.knowledgeState, beforeView)
     : createKnowledgeStateFromPlayerView(beforeView)
   strategy.knowledgeState = knowledgeState
-  const rootContext = createLv3ContextForView(beforeView, knowledgeState)
+  const rootLegalCommands = getLegalTurnCommands(state, playerId)
+  const breakHandoffRootExposure = assessBreakHandoffRoot(
+    beforeView,
+    rootLegalCommands,
+    decisionLevel,
+  )
+  const withBreakHandoffTelemetry = (telemetry: ReturnType<typeof createLv4SearchTelemetry>) =>
+    decisionLevel === 5
+      ? {
+          ...telemetry,
+          breakHandoffEligibleRootCommands: breakHandoffRootExposure.eligibleCommandCount,
+          breakHandoffEligibleRootDecision: breakHandoffRootExposure.eligibleRootDecision,
+        }
+      : telemetry
+  const ordinaryRootScoreExposureForDecision = (
+    diagnostics: ReturnType<typeof searchLv4Commands>['rootCommandScoreDiagnostics'],
+  ) => {
+    if (!diagnostics) return undefined
+    if (diagnostics.rootCommandEnumerationComplete) return diagnostics
+    return {
+      evaluatedRootCommandCount: diagnostics.evaluatedRootCommandCount,
+      rootCommandEnumerationComplete: false,
+      topCommands: [],
+      selectedCommandInTop8: false,
+    }
+  }
+  const opponentMillControl = decisionLevel === 5 && state.phase === 'main' &&
+    (hasKnownColorComposition(state, playerId, 'blue') || hasKnownColorComposition(state, playerId, 'purple'))
+  const rootContext = createLv3ContextForView(beforeView, knowledgeState, opponentMillControl)
+  const supportRaceScore = createGreenSupportRaceScorer(beforeView, decisionLevel)
+  const scoreMillPressure = decisionLevel === 5 && state.phase === 'main' &&
+    hasKnownColorComposition(state, playerId, 'purple')
+    ? publicMillPressure : () => 0
+  const nextTurnBreakThreat = decisionLevel === 5 && state.phase === 'main' ? strategy.nextTurnBreakThreat : undefined
+  const scoreSearchView = (view: PlayerView): number =>
+    evaluatePlayerView(view) + lv4RiskBonus(view, playerId) + supportRaceScore(view) + scoreMillPressure(view) +
+    (nextTurnBreakThreat ? scoreNextTurnBreakThreat(view, nextTurnBreakThreat) : 0)
+  const rootReservation = decisionLevel === 5
+    ? deriveResourceReservation(beforeView, rootLegalCommands)
+    : undefined
   const searchOptions = {
     ...(decisionLevel === 5 ? DEFAULT_LV5_SEARCH_OPTIONS : DEFAULT_LV4_SEARCH_OPTIONS),
     ...(strategy.searchNow ? { now: strategy.searchNow } : {}),
   }
   const deadlineMs = (searchOptions.now ?? Date.now)() + searchOptions.timeBudgetMs
   const attackAllocation = createPublicAttackAllocationForecast({
-        shouldStop: () => (searchOptions.now ?? Date.now)() >= deadlineMs,
-      })
+    rewardGreenContinuation: decisionLevel === 5,
+    // Budget-dependent yellow attack bridges must not choose which
+    // hand card to spend during the preceding support phase.
+    rewardYellowContinuation: decisionLevel === 5 && state.phase === 'main',
+    shouldStop: () => (searchOptions.now ?? Date.now)() >= deadlineMs,
+  })
+  // The public hand-discard decision stops beam expansion. Withholding the
+  // paid EXTRA preview alone does not withhold its unpaid board score, so it
+  // could still outrank the control action that must resolve first. Keep this
+  // ordering at the actual MAIN root; future MAIN nodes must not select the
+  // preceding support card. A publicly winning EXTRA retains priority.
+  const deferRootPurpleExtra = (command: PlayerActionCommand): boolean => {
+    if (decisionLevel !== 5 || state.phase !== 'main' ||
+        command.kind !== 'play-extra-deck-cookie' ||
+        !hasKnownColorComposition(state, playerId, 'purple')) return false
+    const opponentId = getOpponentId(playerId)
+    if ([playerId, opponentId].some(id =>
+      state.players[id].breakArea.reduce((sum, card) => sum + card.level, 0) < 7)) return false
+    const extra = state.players[playerId].extraDeck?.find(card => card.instanceId === command.instanceId)
+    if (extra?.cardColor !== 'purple' || !extra.extraDeckPlayCost?.trashBattleCookie) return false
+    const hasDisruption = getActivatableSkillSources(state.players[playerId]).some(source => {
+      if (!source.card.skill?.effects.some(effect => effect.kind === 'opponent-discard-hand')) return false
+      const resolved = strategy.resolveSkill(state, playerId, source, 'activate')?.state
+      const pending = resolved?.pendingOpponentHandDiscard
+      return resolved?.status === 'playing' && pending?.playerId === opponentId &&
+        pending.sourcePlayerId === playerId && pending.count > 0 && !pending.optional &&
+        !pending.drawEqualDiscarded && state.players[opponentId].hand.length > 0
+    })
+    if (!hasDisruption) return false
+    const after = applyChosenTurnCommand(state, command)
+    const ready = previewMandatoryExtraPlay(after, playerId, knowledgeState, { requireAttackPayment: true })
+    return !ready || !extraMayReachBreakLimit(ready, command.instanceId)
+  }
   const searchHooks: Lv4SearchHooks = {
+    compareEqualRootCommands: decisionLevel === 5 && state.phase === 'main' && hasKnownColorComposition(state, playerId, 'purple')
+      ? (left, right) => {
+        if (!left || !right || left.kind !== 'attack' || right.kind !== 'attack' || left.attackerInstanceId !== right.attackerInstanceId ||
+            JSON.stringify([...left.supportPaymentIds].sort()) !== JSON.stringify([...right.supportPaymentIds].sort())) return 0
+        const masked = maskGameStateForViewer(state, playerId)
+        const targets = masked.players[getOpponentId(playerId)].battleArea
+        const a = targets.find(c => c.card.instanceId === left.targetInstanceId)
+        const b = targets.find(c => c.card.instanceId === right.targetInstanceId)
+        if (!a || !b || a.hpCards.length !== b.hpCards.length) return 0
+        const da = getAttackDamageAgainst(masked, left.attackerInstanceId, left.targetInstanceId)
+        const db = getAttackDamageAgainst(masked, right.attackerInstanceId, right.targetInstanceId)
+        if (da <= 0 || da !== db || da >= a.hpCards.length) return 0
+        return b.card.level - a.card.level
+      } : undefined,
+    opponentMillControl,
+    getAdditionalActionablePayoffs: decisionLevel === 5 ? publicStageActivationPayoffs : undefined,
     attackAllocation,
     getLegalCommands: (nextState: GameState, nextPlayerId: PlayerId) =>
       getLegalTurnCommands(nextState, nextPlayerId).filter((command) =>
-        isAllowedAiDeploymentCommand(nextState, nextPlayerId, command),
+        isAllowedAiDeploymentCommand(nextState, nextPlayerId, command) &&
+          (nextState !== state || !deferRootPurpleExtra(command)),
       ),
     applyCommand: applyChosenTurnCommand,
     createPlayerView,
     previewMandatoryExtraView: decisionLevel === 5 && state.phase === 'main'
       ? (before, after, nextPlayerId, command) => {
-          if (command.kind !== 'play-extra-deck-cookie' || !hasKnownBlueComposition(before, nextPlayerId)) return null
-          const paid = previewBlueExtraAttackState(after, nextPlayerId, command, knowledgeState)
-          return paid ? createPlayerView(paid, nextPlayerId) : null
+          if (command.kind !== 'play-extra-deck-cookie') return null
+          if (before.players[nextPlayerId].extraDeck?.some(card =>
+            card.instanceId === command.instanceId && card.cardColor === 'purple' &&
+            Boolean(card.extraDeckPlayCost?.trashBattleCookie))) {
+            const attackReady = previewMandatoryExtraPlay(after, nextPlayerId, knowledgeState, { requireAttackPayment: true })
+            const needsLateSkillFirst = (view: PlayerView): boolean => {
+              const opponentId = getOpponentId(nextPlayerId)
+              const breakLevel = (id: PlayerId) => before.players[id].breakArea.reduce((sum, card) => sum + card.level, 0)
+              if (breakLevel(nextPlayerId) < 7 || breakLevel(opponentId) < 7) return false
+              if (view.self.battleArea.length === 0) return false
+              const paid = previewMandatoryExtraState(after, nextPlayerId, knowledgeState)
+              if (!paid) return true
+              try {
+                // Resolve available hand disruption before the new pending
+                // EXTRA sequence: the search cannot carry that interaction
+                // across its payment/HP boundary. Other retained skills do
+                // not by themselves justify rejecting the paid preview.
+                if (getActivatableSkillSources(before.players[nextPlayerId]).some(source =>
+                  source.card.skill?.effects.some(effect => effect.kind === 'opponent-discard-hand') &&
+                  Boolean(strategy.resolveSkill(before, nextPlayerId, source, 'activate')))) return true
+                return losesAvailableSkill(before, paid, nextPlayerId, (value, source) =>
+                  Boolean(strategy.resolveSkill(value, nextPlayerId, source, 'activate')))
+              } catch { return true }
+            }
+            if (attackReady) {
+              const paid = previewMandatoryExtraState(after, nextPlayerId, knowledgeState, { requireAttackPayment: true })
+              const losesAttacker = losesReadyAttacker(before, attackReady, nextPlayerId) &&
+                (!paid || !addsPaidExtraKnockout(before, paid, nextPlayerId, command.instanceId))
+              return (losesAvailableAttackCost(before, attackReady, nextPlayerId) ||
+                needsLateSkillFirst(attackReady) || losesAttacker) &&
+                !extraMayReachBreakLimit(attackReady, command.instanceId) ? null : attackReady
+            }
+            const ownBreak = before.players[nextPlayerId].breakArea.reduce((sum, card) => sum + card.level, 0)
+            if (ownBreak < 4) return null
+            const paid = previewMandatoryExtraPlay(after, nextPlayerId, knowledgeState)
+            return paid && !losesAvailableAttackCost(before, paid, nextPlayerId) && !needsLateSkillFirst(paid) &&
+              improvesPublicExtraSurvival(createPlayerView(before, nextPlayerId), paid, command) ? paid : null
+          }
+          // A blue EXTRA with an actual mandatory hand-only cost must be
+          // evaluated after payment, not as an empty pending state. The shared
+          // preview validates all supported costs on a masked state, stops on
+          // Refresh, and requires a legal energy payment for its own attack.
+          const blueHandExtra = before.players[nextPlayerId].extraDeck?.find(card =>
+            card.instanceId === command.instanceId && card.cardColor === 'blue' &&
+            (card.extraDeckPlayCost?.discardHand ?? 0) > 0 &&
+            !card.extraDeckPlayCost?.trashBattleCookie)
+          if (hasKnownColorComposition(before, nextPlayerId, 'blue') && blueHandExtra &&
+              typeof blueHandExtra.hp === 'number' && blueHandExtra.hp > 0 &&
+              before.players[nextPlayerId].deck.length > blueHandExtra.hp) {
+            const paid = previewMandatoryExtraState(after, nextPlayerId, knowledgeState, { requireAttackPayment: true })
+            return paid && !hasBlockingPending(paid) && !hasActiveEffectOrder(paid) &&
+              getLegalTurnCommands(paid, nextPlayerId).some(candidate =>
+                candidate.kind === 'attack' && candidate.attackerInstanceId === command.instanceId)
+              ? createPlayerView(paid, nextPlayerId) : null
+          }
+          return YELLOW_BLACK_ARENA_EXPERIMENT && hasKnownColorComposition(before, nextPlayerId, 'yellow')
+            ? previewMandatoryExtraPlay(after, nextPlayerId, knowledgeState, { requireAttackPayment: true })
+            : null
         }
       : undefined,
-    scorePublicView: (view: PlayerView) =>
-      evaluatePlayerView(view) + lv4RiskBonus(view, playerId),
+    scorePublicView: scoreSearchView,
     legacyStepBonus: (
       beforeState: GameState,
       afterState: GameState,
@@ -1417,8 +1714,54 @@ export const handleAiTwoPlyTurnState = (
       const effectiveDamage = command.kind === 'attack'
         ? getAttackDamageAgainst(beforeState, command.attackerInstanceId, command.targetInstanceId)
         : 0
-      return beamStepBonus(beforeState, afterState, nextPlayerId, command) +
-        forecastOpponentEndgame(before, identity, effectiveDamage).score
+      let deferredExtraHandCost = 0
+      if (YELLOW_BLACK_ARENA_EXPERIMENT && state.phase === 'main' && command.kind === 'play-extra-deck-cookie' &&
+          hasKnownColorComposition(beforeState, nextPlayerId, 'yellow')) {
+        const paid = previewMandatoryExtraPlay(afterState, nextPlayerId, knowledgeState)
+        const attackAffordable = paid && previewMandatoryExtraPlay(afterState, nextPlayerId, knowledgeState, { requireAttackPayment: true })
+        const own = beforeState.players[nextPlayerId].battleArea
+        const exposedToKnockout = own.length === 1 && beforeState.players[getOpponentId(nextPlayerId)].battleArea.some(opponent =>
+          getAttackDamageAgainst(beforeState, opponent.card.instanceId, own[0]!.card.instanceId) >= own[0]!.hpCards.length,
+        )
+        if (paid && !attackAffordable && !exposedToKnockout) {
+          // The pending state still contains cards that must be discarded.
+          // Use the existing hand-value scale while deferring the unready body.
+          deferredExtraHandCost = evaluatePlayerViewBreakdown(paid).hand -
+            evaluatePlayerViewBreakdown(createPlayerView(afterState, nextPlayerId)).hand
+        }
+      }
+      // A support-root forecast may retain a payable defense after entering
+      // MAIN. The strategic scorer already suppresses its generic end penalty;
+      // refund the legacy copy too, or gaining energy can score worse than
+      // skipping support merely because it makes an attack legal. Keep actual
+      // MAIN decisions and other color policies unchanged.
+      // The added refund requires a trap's known public trash threshold to
+      // hold; payment alone does not establish a usable defensive response.
+      const supportDefenseTempoRefund = state.phase === 'support' && beforeState.phase === 'main' &&
+        command.kind === 'advance-phase' && hasKnownColorComposition(state, nextPlayerId, 'purple') &&
+        assessLv5DefensiveReserve({ ...before, hand: before.hand.filter(card => {
+          const condition = card.trap?.condition
+          if (condition?.kind === 'attacker-trash-count-at-least') {
+            return before.opponent.discardPile.length >= condition.count
+          }
+          // The legacy TrapCondition name "opponent-trash" means the
+          // defending trap owner's trash, as in the battle rule evaluator.
+          if (condition?.kind === 'opponent-trash-count-at-least' || condition?.kind === 'trash-count-at-least') {
+            return before.self.discardPile.length >= condition.count
+          }
+          return true
+        }) }, createPlayerView(afterState, nextPlayerId), command,
+          beforeState, state.phase, false).adjustment > 0
+        ? -unspentAttackOpportunityPenalty(beforeState, nextPlayerId, command) : 0
+      return beamStepBonus(beforeState, afterState, nextPlayerId, command) + supportDefenseTempoRefund +
+        forecastOpponentEndgame(before, identity, effectiveDamage).score + deferredExtraHandCost -
+        (beforeState === state && command.kind === 'deploy-cookie' &&
+          (blackFatalRefresh(beforeState, afterState, nextPlayerId) || bluePurpleFatalRefresh(beforeState, afterState, nextPlayerId)) ? 10000 : 0) -
+        (beforeState === state ? purpleLastReplacementPenalty(beforeState, nextPlayerId, command) : 0) -
+        (beforeState === state && state.phase === 'main' && command.kind === 'attack' &&
+          (hasKnownColorComposition(beforeState, nextPlayerId, 'blue') || hasKnownColorComposition(beforeState, nextPlayerId, 'purple'))
+          ? mandatorySelfMillAttackRisk(beforeState, nextPlayerId, command) : 0) -
+        searchAwakenOpportunityCost(state.phase, beforeState, afterState, nextPlayerId, command, knowledgeState)
     },
     getPublicAttackDamage: (nextState, command) =>
       command.kind === 'attack'
@@ -1430,7 +1773,9 @@ export const handleAiTwoPlyTurnState = (
         : undefined,
     conditionalAttackAftereffectValue: (beforeState, declaredState, command) =>
       command.kind === 'attack'
-        ? forecastPublicAttackAftereffectValue(beforeState, declaredState, command)
+        ? forecastPublicAttackAftereffectValue(beforeState, declaredState, command, {
+          yellowPaidPublicThen: YELLOW_BLACK_ARENA_EXPERIMENT && decisionLevel === 5 && state.phase === 'main' && hasKnownColorComposition(beforeState, playerId, 'yellow'),
+        })
         : undefined,
     persistentIntentBonus: decisionLevel === 5
       ? (plan, _identity, depth) =>
@@ -1445,7 +1790,7 @@ export const handleAiTwoPlyTurnState = (
     onPlayFollowup: decisionLevel === 5
       ? (after, nextPlayerId, command, before) => {
           if (state.phase === 'main' && before && command.kind === 'play-extra-deck-cookie' &&
-              hasKnownBlueComposition(before, nextPlayerId)) {
+              searchHooks.previewMandatoryExtraView?.(before, after, nextPlayerId, command)) {
             return forecastPaidExtraAttack(after, nextPlayerId, command, knowledgeState, before)
           }
           return forecastOnPlayFollowup(after, nextPlayerId, command, strategy.resolveSkill, before)
@@ -1455,16 +1800,23 @@ export const handleAiTwoPlyTurnState = (
       ? (before, after, nextPlayerId, command) =>
           forecastSupportCostFollowup(before, after, nextPlayerId, command, strategy.resolveSkill)
       : undefined,
-    opponentResponseMinimax: decisionLevel === 5
-      ? (view, identity) => evaluatePublicResponseMinimax(view, identity)
-      : undefined,
+    opponentResponseMinimax: decisionLevel === 5 ? evaluatePublicResponseMinimax : undefined,
     defensiveReserveAssessment: decisionLevel === 5
       ? (before, after, command, beforeState) =>
-          assessLv5DefensiveReserve(before, after, command, beforeState)
+          assessLv5DefensiveReserve(before, after, command, beforeState, state.phase, beforeState === state)
       : undefined,
     endgameSurvivalAssessment: decisionLevel === 5
-      ? (before, after, actionKind) =>
-          assessLv5EndgameSurvival(before, after, actionKind)
+      ? (before, after, actionKind) => {
+          const assessment = assessLv5EndgameSurvival(before, after, actionKind)
+          if (actionKind !== 'play-extra-deck-cookie') return assessment
+          const extra = after.self.battleArea.find(entry =>
+            !before.self.battleArea.some(old => old.card.instanceId === entry.card.instanceId))
+          if (!extra || !improvesPublicExtraSurvival(before, after, {
+            kind: 'play-extra-deck-cookie', playerId: before.viewerId, instanceId: extra.card.instanceId,
+          })) return assessment
+          return { ...assessment, adjustment: 0,
+              detail: `${assessment.detail} 支付後的新餅乾改善公開普通攻擊下的相對生存評估，取消保留舊 Blocker 的扣分；未知效果仍未結算。` }
+        }
       : undefined,
     tournamentExperienceBonus: decisionLevel === 5
       ? (view, identity) =>
@@ -1487,9 +1839,13 @@ export const handleAiTwoPlyTurnState = (
             tacticalPlan.validity === 'same-turn'
           return assessLv5Deployment(beforeState, nextPlayerId, card, {
             confirmedCombo,
-          }).penalty
+          }).penalty + (beforeState === state && state.phase === 'main'
+            ? purpleDeploymentOpportunityCost(beforeState, _afterState, nextPlayerId, command, confirmedCombo) +
+              purpleUnreadyDeploymentRisk(beforeState, _afterState, nextPlayerId, command, confirmedCombo)
+            : 0)
         }
       : undefined,
+    attackTempoPenalty: decisionLevel === 5 ? strategy.attackTempoPenalty : undefined,
     isTerminal: isLv4SearchTerminal,
   }
   const searchResult = searchLv4Commands(
@@ -1499,18 +1855,39 @@ export const handleAiTwoPlyTurnState = (
     searchHooks,
     { ...searchOptions, deadlineMs },
   )
+  let potentialSetupEligibleRootCommands =
+    decisionLevel === 5 ? searchResult.telemetry.potentialSetupEligibleRootCommands ?? 0 : 0
+  let lowOutputCardActionEligibleRootCommands =
+    decisionLevel === 5 ? searchResult.telemetry.lowOutputCardActionEligibleRootCommands ?? 0 : 0
+  let lowOutputCardActionEligibleRootDecision =
+    decisionLevel === 5 ? searchResult.telemetry.lowOutputCardActionEligibleRootDecision ?? false : false
+  let handPressureEligibleRootCandidateCount = 0
 
-  const fallbackToBaseline = (telemetry = searchResult.telemetry): AiDecision => ({
-    ...baseline,
-    reason: {
-      level: decisionLevel,
-      consideredCommands: telemetry.nodesGenerated,
-      chosenCommandKind: baseline.reason?.chosenCommandKind ?? baseline.action,
-      actionScore: baseline.reason?.actionScore,
-      lv4Search: { ...telemetry, fallbackUsed: true },
-      publicEvaluation: evaluatePlayerViewBreakdown(beforeView),
-    },
-  })
+  const fallbackToBaseline = (telemetry = searchResult.telemetry): AiDecision => {
+    const chosenCommandKind = baseline.reason?.chosenCommandKind ?? baseline.action
+    return {
+      ...baseline,
+      reason: {
+        level: decisionLevel,
+        consideredCommands: telemetry.nodesGenerated,
+        chosenCommandKind,
+        actionScore: baseline.reason?.actionScore,
+        lv4Search: { ...withBreakHandoffTelemetry(telemetry), fallbackUsed: true },
+        breakHandoffExposure: decisionLevel === 5
+          ? {
+              eligibleCommands: breakHandoffRootExposure.eligibleCommandCount,
+              eligibleRootDecision: breakHandoffRootExposure.eligibleRootDecision,
+              selected: breakHandoffRootExposure.eligibleRootDecision &&
+                chosenCommandKind === 'advance-phase',
+            }
+          : undefined,
+        ordinaryRootScoreExposure: decisionLevel === 5 && state.phase === 'main'
+          ? ordinaryRootScoreExposureForDecision(searchResult.rootCommandScoreDiagnostics)
+          : undefined,
+        publicEvaluation: evaluatePlayerViewBreakdown(beforeView),
+      },
+    }
+  }
 
   if (searchResult.telemetry.stopReason === 'time-budget') {
     return fallbackToBaseline()
@@ -1520,9 +1897,28 @@ export const handleAiTwoPlyTurnState = (
   if (searchResult.firstCommand && searchResult.firstStep) {
     try {
       const command = searchResult.firstCommand
+      const afterState = applyChosenTurnCommand(state, command)
+      const afterView = createPlayerView(afterState, playerId)
+      const lowOutputCardActionEligible = decisionLevel === 5 && isLowOutputCardActionEligible(
+        command.kind,
+        afterState,
+        beforeView,
+        afterView,
+        searchHooks.getLegalCommands(state, playerId),
+        searchHooks.getLegalCommands(afterState, playerId),
+        searchResult.firstStep.tacticalPlan,
+        canContinueFromKnownHand(beforeView, afterView) && !isLv4SearchTerminal(afterState, playerId),
+      )
+      const handPressureEligible = decisionLevel === 5 && isHandPressureRootCandidateEligible(
+        beforeView,
+        afterView,
+        command.kind,
+        searchResult.firstStep.tacticalPlan,
+      )
+      if (handPressureEligible) handPressureEligibleRootCandidateCount += 1
       candidates.push({
         decision: {
-          state: applyChosenTurnCommand(state, command),
+          state: afterState,
           action: commandActionTypes[command.kind],
           description: describeCommand(state, playerId, command),
         },
@@ -1544,6 +1940,8 @@ export const handleAiTwoPlyTurnState = (
         ),
         endgameSurvival: searchResult.firstStep.endgameSurvival,
         tacticalPlan: searchResult.firstStep.tacticalPlan,
+        lowOutputCardActionEligible,
+        handPressureEligible,
       })
     } catch {
       // 搜尋後再次由規則層驗證；若狀態已不適用就保守回退 G3。
@@ -1555,6 +1953,13 @@ export const handleAiTwoPlyTurnState = (
     kind: string,
     sourceInstanceId: string,
   ): boolean => {
+    // Ability candidates bypass the ordinary command-search penalty. Reuse
+    // its masked, all-legal-choices proof rather than rewarding a doomed
+    // inspection/draw/skill at a pending Refresh boundary.
+    if (decisionLevel === 5 && state.phase === 'main' &&
+        hasKnownColorComposition(state, playerId, 'purple') &&
+        decision.state.status === 'playing' &&
+        guaranteedFatalRefresh(state, decision.state, playerId)) return false
     const afterView = createPlayerView(decision.state, playerId)
     const canContinue = canContinueFromKnownHand(beforeView, afterView) &&
       !isLv4SearchTerminal(decision.state, playerId)
@@ -1563,19 +1968,23 @@ export const handleAiTwoPlyTurnState = (
       : []
     const afterActionablePayoffs: ActionablePayoffSource[] = afterCommands
       .flatMap((command) => {
-        const commandIdentity = actionIdentityFromCommand(command)
+        const commandIdentity = actionIdentityFromCommand(command, afterView)
         const source = findVisibleSelfCard(afterView, commandIdentity.sourceInstanceId)
         return source
-          ? [{ cardId: source.id, actionKind: commandIdentity.kind }]
+          ? [{ cardId: source.id, actionKind: commandIdentity.kind,
+            sourceInstanceId: source.instanceId, timing: capabilityTimingFromCommand(command) }]
           : []
       })
+    if (canContinue && decisionLevel === 5) {
+      afterActionablePayoffs.push(...publicStageActivationPayoffs(decision.state, playerId))
+    }
     const identity = { kind, sourceInstanceId }
     const scored = scoreLv3ActionCandidate(rootContext, beforeView, {
       value: decision,
       identity,
       afterView,
       postActionBoardScore:
-        evaluatePlayerView(afterView) + lv4RiskBonus(afterView, playerId),
+        scoreSearchView(afterView),
       legalAttackCountBefore: getLegalTurnCommands(state, playerId)
         .filter((command) => command.kind === 'attack').length,
       legalAttackCountAfter: afterCommands
@@ -1583,6 +1992,8 @@ export const handleAiTwoPlyTurnState = (
       tacticalPlanOptions: decisionLevel === 5
         ? {
             actionablePayoffSources: afterActionablePayoffs,
+            sourceTiming: 'activate',
+            sourceInstanceId,
             preferredComboPlanId: strategy.strategyMemory?.activeCombo?.planId,
           }
         : undefined,
@@ -1601,8 +2012,48 @@ export const handleAiTwoPlyTurnState = (
     const reentry = !canContinue
       ? scorePublicSupportReentry(scored.breakdown, state, decision.state, playerId, strategy)
       : null
+    const selfReplacement = decisionLevel === 5 && state.phase === 'main' && hasKnownColorComposition(state, playerId, 'purple')
+      ? publicSelfTrashReplacementValue(state, decision.state, playerId, strategy, scoreSearchView) : 0
+    const pendingDiscard = decision.state.pendingOpponentHandDiscard
+    const forcedOpponentDiscard = decisionLevel === 5 && state.phase === 'main' &&
+      hasKnownColorComposition(state, playerId, 'purple') &&
+      pendingDiscard?.sourcePlayerId === playerId && pendingDiscard.playerId === beforeView.opponent.id &&
+      !pendingDiscard.optional && !pendingDiscard.drawEqualDiscarded &&
+      !pendingDiscard.energyColor && !pendingDiscard.cookieOnly && !pendingDiscard.hasFlip &&
+      !pendingDiscard.excludedCardIds?.length && (pendingDiscard.destination ?? 'trash') === 'trash'
+        ? Math.min(pendingDiscard.count, afterView.opponent.handCount) : 0
+    // The opponent must choose the card, so search stops before the hand-count
+    // change. Value only its public count (at most our own hand-card weight),
+    // without inventing a discarded identity or any hand-to-trash trigger.
+    // Carry the reservation across this barrier once either side has reached
+    // endgame. Before that, the pending choice has neither ended MAIN nor
+    // proved the later reservation, and the bonus can displace an attack.
+    // This is broader than the two-sided control-before-EXTRA window: a real
+    // defensive hand exchange can matter even when only one Break is >=7.
+    const retainedDefense = forcedOpponentDiscard > 0 &&
+      [beforeView.self, beforeView.opponent].some(side =>
+        side.breakArea.reduce((sum, card) => sum + card.level, 0) >= 7)
+      ? assessLv5DefensiveReserve(beforeView, afterView,
+          { kind: 'advance-phase', playerId }, state, state.phase, true)
+      : null
     const extraContributions: ActionScoreBreakdown['contributions'][number][] = [
+      ...(forcedOpponentDiscard > 0
+        ? [{ id: 'pending-hand-disruption' as const, amount: forcedOpponentDiscard * 6,
+            detail: '強制對手選牌前，以公開待棄張數估值；不讀手牌卡面或預計觸發收益。' }]
+        : []),
+      ...(retainedDefense && retainedDefense.adjustment > 0
+        ? [{ id: 'defensive-reserve' as const, amount: retainedDefense.adjustment,
+            detail: `干擾付款後仍可支付原防守：${retainedDefense.detail}` }]
+        : []),
+      ...(decisionLevel === 5 && state.phase === 'main' &&
+          hasKnownColorComposition(state, playerId, 'purple') && getPendingDecision(decision.state) === null
+        ? [{ id: 'mill-refresh' as const,
+            amount: publicMillRefreshValue(beforeView, afterView, decision.state.pendingRefresh?.playerId),
+            detail: '以原已公開棄牌證明對手 Refresh 的最低 Break 代價；不查看新噴出的卡面。' }]
+        : []),
       ...(reentry ? [reentry] : []),
+      ...(selfReplacement > 0 ? [{ id: 'self-trash-replacement-followup' as const, amount: selfReplacement,
+        detail: 'Masked official self-trash and actual replacement policy; public restored board and legal attack allocation only.' }] : []),
       ...(endgameSurvivalAdjustment === 0
         ? []
         : [{
@@ -1633,10 +2084,12 @@ export const handleAiTwoPlyTurnState = (
           ],
         }
     let relativeScore =
-      (evaluatePlayerView(afterView) + lv4RiskBonus(afterView, playerId)) -
-      (evaluatePlayerView(beforeView) + lv4RiskBonus(beforeView, playerId)) +
+      scoreSearchView(afterView) - scoreSearchView(beforeView) +
       selectLv4StrategicContribution(actionScore) +
-      skillEffectBonus(state, decision.state, playerId)
+      skillEffectBonus(state, decision.state, playerId, decisionLevel === 5) +
+      // Unknown draws stop expansion, but do not imply all attacks became
+      // unaffordable. Use the same public energy assessment as beam nodes.
+      (rootReservation ? assessResourceReservation(rootReservation, afterView, identity.kind).amount : 0)
     let telemetry = createLv4SearchTelemetry()
     const sourceCard = findVisibleSelfCard(beforeView, sourceInstanceId)
     const tacticalPlan = deriveTacticalPlan(
@@ -1648,10 +2101,36 @@ export const handleAiTwoPlyTurnState = (
       decisionLevel === 5
         ? {
             actionablePayoffSources: afterActionablePayoffs,
+            sourceTiming: 'activate',
+            sourceInstanceId,
             preferredComboPlanId: strategy.strategyMemory?.activeCombo?.planId,
           }
         : undefined,
     )
+    const lowOutputCardActionEligible = decisionLevel === 5 && isLowOutputCardActionEligible(
+      kind,
+      decision.state,
+      beforeView,
+      afterView,
+      searchHooks.getLegalCommands(state, playerId),
+      afterCommands,
+      tacticalPlan,
+      canContinue,
+    )
+    if (lowOutputCardActionEligible) {
+      lowOutputCardActionEligibleRootCommands += 1
+      lowOutputCardActionEligibleRootDecision = true
+    }
+    if (decisionLevel === 5 && isPotentialSetupCandidateEligible(tacticalPlan)) {
+      potentialSetupEligibleRootCommands += 1
+    }
+    const handPressureEligible = decisionLevel === 5 && isHandPressureRootCandidateEligible(
+      beforeView,
+      afterView,
+      kind,
+      tacticalPlan,
+    )
+    if (handPressureEligible) handPressureEligibleRootCandidateCount += 1
     const intentContinuity = decisionLevel === 5
       ? scoreIntentContinuity(strategy.strategyMemory, tacticalPlan)
       : 0
@@ -1685,6 +2164,8 @@ export const handleAiTwoPlyTurnState = (
       opponentEndgame: forecastOpponentEndgame(beforeView, identity, 0),
       endgameSurvival,
       tacticalPlan,
+      lowOutputCardActionEligible,
+      handPressureEligible,
     })
     return true
   }
@@ -1743,8 +2224,27 @@ export const handleAiTwoPlyTurnState = (
     })
   }
 
-  const best = chooseBestLv4Candidate(candidates, playerId)
+  const rankedCandidates = rankLv4RootCandidates(candidates, playerId)
+  const best = rankedCandidates[0]
   if (!best) return fallbackToBaseline()
+  const runnerUp = rankedCandidates[1]
+  const rootCandidateScoreExposure = decisionLevel === 5 && state.phase === 'main'
+    ? {
+        candidateCount: candidates.length,
+        selected: summarizeLv4RootCandidate(best, beforeView, playerId, evaluatePlayerView),
+        ...(runnerUp
+          ? {
+              runnerUp: summarizeLv4RootCandidate(
+                runnerUp,
+                beforeView,
+                playerId,
+                evaluatePlayerView,
+              ),
+              relativeScoreMargin: best.relativeScore - runnerUp.relativeScore,
+            }
+          : {}),
+      }
+    : undefined
 
   return {
     ...best.decision,
@@ -1753,12 +2253,85 @@ export const handleAiTwoPlyTurnState = (
       consideredCommands: searchResult.telemetry.nodesGenerated + candidates.length,
       chosenCommandKind: best.decision.action,
       actionScore: best.actionScore,
-      lv4Search: best.telemetry,
+      lv4Search: withBreakHandoffTelemetry(best.telemetry),
       opponentResponse: decisionLevel === 5 ? best.opponentResponse : undefined,
       opponentEndgame: decisionLevel === 5 ? best.opponentEndgame : undefined,
       endgameSurvival: decisionLevel === 5 ? best.endgameSurvival : undefined,
       tacticalPlan: decisionLevel === 5 ? best.tacticalPlan : undefined,
+      potentialSetupExposure: decisionLevel === 5
+        ? {
+            eligible: potentialSetupEligibleRootCommands,
+            selected: isPotentialSetupPlanSelected(best.tacticalPlan, best.decision.action),
+          }
+        : undefined,
+      lowOutputCardActionExposure: decisionLevel === 5
+        ? {
+            eligibleCommands: lowOutputCardActionEligibleRootCommands,
+            eligibleRootDecision: lowOutputCardActionEligibleRootDecision,
+            selected: best.lowOutputCardActionEligible ?? false,
+          }
+        : undefined,
+      breakHandoffExposure: decisionLevel === 5
+        ? {
+            eligibleCommands: breakHandoffRootExposure.eligibleCommandCount,
+            eligibleRootDecision: breakHandoffRootExposure.eligibleRootDecision,
+            selected: breakHandoffRootExposure.eligibleRootDecision &&
+              best.decision.action === 'advance-phase',
+          }
+        : undefined,
+      handPressureExposure: decisionLevel === 5
+        ? {
+            eligibleRootCandidateCount: handPressureEligibleRootCandidateCount,
+            selected: best.handPressureEligible ?? false,
+          }
+        : undefined,
+      rootCandidateScoreExposure,
+      ordinaryRootScoreExposure: decisionLevel === 5 && state.phase === 'main'
+        ? ordinaryRootScoreExposureForDecision(searchResult.rootCommandScoreDiagnostics)
+        : undefined,
       publicEvaluation: evaluatePlayerViewBreakdown(beforeView),
     },
+  }
+}
+
+const publicSelfTrashReplacementValue = (
+  before: GameState, after: GameState, owner: PlayerId, strategy: AiTurnStrategy,
+  score: (view: PlayerView) => number,
+): number => {
+  if (before.phase !== 'main' || before.activePlayerId !== owner || hasBlockingPending(before) ||
+      !after.pendingReplacement || after.status !== 'playing' || after.turnNumber !== before.turnNumber) return 0
+  const log = after.commandLog?.slice(before.commandLog?.length ?? 0) ?? []
+  if (log.length !== 1) return 0
+  const command = commandFromLogEntry(log[0])
+  if (command.kind !== 'activate-skill' || command.playerId !== owner || command.trigger !== 'activate') return 0
+  const source = before.players[owner].battleArea.find(c => c.card.instanceId === command.sourceInstanceId)
+  if (!source?.rested) return 0
+  const skill = source.card.skill
+  if (!skill?.cost.selfToTrash || !skill.effects.length ||
+      !Object.entries(skill.cost).every(([key, value]) => key === 'selfToTrash' ||
+        (key === 'energy' ? Object.values(value ?? {}).every(n => n === 0) : value === undefined || value === false || value === 0)) ||
+      !skill.effects.every(effect => effect.kind === 'deck-to-trash' && effect.side === 'opponent' &&
+        !('thenEffects' in effect && Array.isArray(effect.thenEffects) && effect.thenEffects.length > 0) &&
+        (!effect.condition || effect.condition.kind === 'support-color-count-at-least'))) return 0
+  try {
+    const masked = maskGameStateForViewer({ ...before, commandLog: [] }, owner)
+    const parent = applyGameCommand(masked, command)
+    if (!parent.pendingReplacement || hasBlockingPending({ ...parent, pendingReplacement: null }) || parent.pendingEffectOrder) return 0
+    const decision = handleAiTurnState(parent, owner, strategy)
+    const filled = decision.state
+    if (decision.action !== 'replace-cookie' || filled.status !== 'playing' || filled.phase !== 'main' ||
+        filled.activePlayerId !== owner || filled.turnNumber !== before.turnNumber || hasBlockingPending(filled) || filled.pendingEffectOrder) return 0
+    const added = filled.players[owner].battleArea.filter(c => !parent.players[owner].battleArea.some(old => old.card.instanceId === c.card.instanceId))
+    if (added.length !== 1 || !before.players[owner].hand.some(c => c.instanceId === added[0].card.instanceId) ||
+        added[0].card.skill?.trigger === 'on-play' || added[0].card.skill?.onPlayEffects?.length ||
+        filled.players[owner].hand.some(c => !before.players[owner].hand.some(old => old.instanceId === c.instanceId))) return 0
+    const restoration = score(createPlayerView(filled, owner)) - score(createPlayerView(parent, owner))
+    const attacks = getLegalTurnCommands(filled, owner).filter((c): c is AttackCommand => c.kind === 'attack' && c.attackerInstanceId === added[0].card.instanceId)
+    if (!attacks.length) return 0
+    return Math.max(0, restoration + Math.max(...attacks.map(c => Math.min(250, Math.floor(0.75 * (
+      attackBonus(filled, owner, c) + lethalDetectionBonus(filled, owner, c)
+    ))))))
+  } catch {
+    return 0
   }
 }

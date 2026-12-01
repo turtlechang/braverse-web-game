@@ -9,8 +9,9 @@ import previousSnapshot from '../../data/decks/cookierift-community-20261013.jso
 import { COMMUNITY_DECK_PRESETS, type CommunityDeckChoice } from './community-deck-recipes'
 import { createDeckForChoice, createExtraDeckForChoice } from './starter-deck'
 import { validateCustomDeckDefinition } from './custom-deck'
+import { getCardPoolEntry } from './card-pool'
 
-describe('accepted Cookierift community recipes',()=>{
+describe('accepted community and tournament recipes',()=>{
   it.each(Object.keys(COMMUNITY_DECK_PRESETS) as CommunityDeckChoice[])('%s uses the complete sourced list in the formal card pool',choice=>{
     const recipe=COMMUNITY_DECK_PRESETS[choice]
     expect(validateCustomDeckDefinition({entries:recipe.entries,extraDeckEntries:recipe.extraDeckEntries,format:'standard'}).errors).toEqual([])
@@ -19,7 +20,8 @@ describe('accepted Cookierift community recipes',()=>{
     expect(extra.length).toBe(recipe.extraDeckEntries.reduce((n,e)=>n+e.count,0))
     expect(new Set([...main,...extra].map(card=>card.instanceId)).size).toBe(main.length+extra.length)
     for(const [cards,entries] of [[main,recipe.entries],[extra,recipe.extraDeckEntries]] as const){
-      const counts=Object.fromEntries(entries.map(entry=>[entry.cardNumber,entry.count]))
+      const counts:Record<string,number>={}
+      for(const entry of entries){const poolId=getCardPoolEntry(entry.cardNumber)!.poolId;counts[poolId]=(counts[poolId]??0)+entry.count}
       const actual:Record<string,number>={}
       for(const card of cards)actual[card.id]=(actual[card.id]??0)+1
       expect(actual).toEqual(counts)
@@ -30,6 +32,10 @@ describe('accepted Cookierift community recipes',()=>{
       'cookierift-921','cookierift-927','cookierift-67','cookierift-83','cookierift-568','cookierift-506',
       'cookierift-1035','cookierift-793','cookierift-973','cookierift-16','cookierift-731','cookierift-801',
       'cookierift-1164','cookierift-1239','cookierift-1151','cookierift-1259','cookierift-1207','cookierift-1268','cookierift-897','cookierift-283','cookierift-1140','cookierift-1248','cookierift-1127','cookierift-1001','cookierift-1174','cookierift-1290','cookierift-1291','cookierift-1295',
+      'tournament-20261025-nightowl',
+      'tournament-20261025-eutene',
+      'tournament-20261025-teacatchi',
+      'tournament-20261025-purple-finalist',
     ])
     expect(new Set(Object.values(COMMUNITY_DECK_PRESETS).map(deck=>deck.color))).toEqual(
       new Set(['red','yellow','green','blue','purple','black','multi']),

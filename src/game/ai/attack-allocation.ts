@@ -3,6 +3,8 @@ import { getAttackDamageAgainst, isEffectConditionMet, isOpponentDamagePrevented
 import { getEffectTargetCandidates } from '../effects/targeting'
 import { getCookieEffectiveHp, getCookieEffectiveLevel, getOpponentId } from '../helpers'
 import { maskGameStateForViewer } from '../masked-state'
+import { createPlayerView } from '../player-view'
+import { assessPublicCondition } from './strategy/public-condition'
 import type { AttackCommand, PlayerActionCommand } from '../commands'
 import type { GameState, PlayerId } from '../types'
 import { getBreakAreaLevel } from '../victory'
@@ -19,12 +21,27 @@ const commandKey = (command: AttackCommand) => JSON.stringify([
 const attackCommands = (state: GameState, playerId: PlayerId) =>
   getLegalTurnCommands(state, playerId).filter((c): c is AttackCommand => c.kind === 'attack')
 
+export const hasKnownColorComposition = (state: GameState, playerId: PlayerId, color: 'green' | 'yellow' | 'blue' | 'purple'): boolean => {
+  const own = state.players[playerId]
+  const known = [...own.hand, ...own.battleArea.map(cookie => cookie.card),
+    ...own.supportArea.map(support => support.card), ...own.breakArea,
+    ...own.discardPile, ...(own.stage ? [own.stage.card] : [])]
+  const colored = known.filter(card => (card.cardColor ?? card.energyColor) !== undefined)
+  return colored.length >= 3 && colored.filter(card =>
+    (card.cardColor ?? card.energyColor) === color).length / colored.length >= 0.6
+}
+
 /** Conditional public damage allocation, never a settlement or a guaranteed win.
  * Only one static, original-target Then with a public battle condition is projected.
  * Unknown FLIP/Trap/other Then/faint outcomes are not executed. The real response window
  * remains authoritative. Budget exhaustion declines the complete assessment.
  */
-export const createPublicAttackAllocationForecast = (options: { nodeBudget?: number; shouldStop?: () => boolean } = {}) => {
+export const createPublicAttackAllocationForecast = (options: {
+  nodeBudget?: number
+  shouldStop?: () => boolean
+  rewardGreenContinuation?: boolean
+  rewardYellowContinuation?: boolean
+} = {}) => {
   const caches = new WeakMap<GameState, Map<PlayerId, Map<string, number> | null>>()
   return (state: GameState, playerId: PlayerId, command: PlayerActionCommand) => {
     if (command.kind !== 'attack') return null
@@ -32,13 +49,15 @@ export const createPublicAttackAllocationForecast = (options: { nodeBudget?: num
     if (!cache) { cache = new Map(); caches.set(state, cache) }
     if (!cache.has(playerId)) {
       const publicState = maskGameStateForViewer({ ...state, commandLog: undefined }, playerId)
+      const rewardGreen = options.rewardGreenContinuation && hasKnownColorComposition(publicState, playerId, 'green')
+      const rewardYellow = options.rewardYellowContinuation && hasKnownColorComposition(publicState, playerId, 'yellow')
       const initial = attackCommands(publicState, playerId)
       if (new Set(initial.map(c => c.attackerInstanceId)).size < 2) cache.set(playerId, null)
       else {
         let nodes = 0, truncated = false
         const memo = new Map<string, Potential>()
         const opponentId = getOpponentId(playerId)
-        const applyNormalPotential = (current: GameState, attack: AttackCommand): { state: GameState; value: number; damage: number } => {
+        const applyNormalPotential = (current: GameState, attack: AttackCommand): { state: GameState; value: number; damage: number; projectedThen: boolean } => {
           const target = current.players[opponentId].battleArea.find(c => c.card.instanceId === attack.targetInstanceId)!
           const attacker = current.players[playerId].battleArea.find(c => c.card.instanceId === attack.attackerInstanceId)!
           let damage = Math.min(getCookieEffectiveHp(target), isOpponentDamagePrevented(current, attack.targetInstanceId, playerId) ? 0 : Math.max(0,
@@ -58,6 +77,7 @@ export const createPublicAttackAllocationForecast = (options: { nodeBudget?: num
           } }
           const effects = attacker.card.attackEffects ?? []
           const effect = effects.length === 1 ? effects[0] : undefined
+          let projectedThen = false
           if (!knockedOut && effect?.kind === 'damage' && Number.isInteger(effect.amount) && effect.amount > 0 &&
             effect.target.side === 'opponent' && effect.target.attackTargetOnly === true &&
             effect.target.min === 1 && effect.target.max === 1 &&
@@ -76,6 +96,7 @@ export const createPublicAttackAllocationForecast = (options: { nodeBudget?: num
             } }
             if (isEffectConditionMet(effectState, context, effect) &&
               getEffectTargetCandidates(effectState, context, effect.target).some(c => c.card.instanceId === target.card.instanceId)) {
+              projectedThen = true
               const remainingHp = getCookieEffectiveHp(target) - damage
               const extra = Math.min(remainingHp, Math.max(0, getPublicEffectDamageByTarget(
                 effectState, playerId, context, effect, [target.card.instanceId],
@@ -92,7 +113,40 @@ export const createPublicAttackAllocationForecast = (options: { nodeBudget?: num
           // Ordinary damage is already scored by the existing target/risk model.
           // Allocation only compares knockout opportunity; equal knockouts must
           // not reward a more fragile sequence merely for removing more HP.
-          return { state: next, damage, value: knockedOut ? 80 + getCookieEffectiveLevel(target) * 20 : 0 }
+          return { state: next, damage, value: knockedOut ? 80 + getCookieEffectiveLevel(target) * 20 : 0, projectedThen }
+        }
+        // A veto for yellow's extra reward only: do not execute or value this
+        // selectable Then, but avoid rewarding a later attack for a knockout
+        // already available to the first attack. Paid/multi-step Then programs
+        // and unknown conditions are not treated as free damage.
+        const hasKnownFreeThenKnockout = (afterNormal: GameState, attack: AttackCommand): boolean => {
+          const attacker = afterNormal.players[playerId].battleArea.find(c => c.card.instanceId === attack.attackerInstanceId)
+          const originalTarget = afterNormal.players[opponentId].battleArea.find(c => c.card.instanceId === attack.targetInstanceId)
+          const effects = attacker?.card.attackEffects ?? [], effect = effects.length === 1 ? effects[0] : undefined
+          if (!attacker || !originalTarget || effect?.kind !== 'damage' || !Number.isInteger(effect.amount) || effect.amount <= 0 ||
+            Object.entries(effect).some(([key, value]) => value !== undefined && !['kind', 'amount', 'target', 'condition'].includes(key)) ||
+            effect.target.side !== 'opponent' || effect.target.max !== 1 ||
+            Object.entries(effect.target).some(([key, value]) => value !== undefined && !['side', 'min', 'max', 'attackTargetOnly', 'excludeAttackTarget', 'energyColor', 'keyword', 'minLevel', 'maxLevel'].includes(key)) ||
+            originalTarget.card.skill?.battleOpponentAttackEffectPrevention?.level === getCookieEffectiveLevel(attacker)) return false
+          const context = { sourcePlayerId: playerId, sourceInstanceId: attacker.card.instanceId }
+          const effectState: GameState = { ...afterNormal, pendingBattle: {
+            attackerPlayerId: playerId, defenderPlayerId: opponentId,
+            attackerInstanceId: attack.attackerInstanceId, targetInstanceId: attack.targetInstanceId,
+            declaredDamage: 0, remainingDamage: 0, stage: 'attack-effect', trapUsed: false,
+            revealedHpCard: null, preventKnockoutTargetIds: [], faintedColors: [], attackEffects: effects, attackEffectIndex: 0,
+          } }
+          if (effect.condition) {
+            // These two rule predicates inspect only public battle cards and
+            // can bind excludeSource to this known attacker. The generic view
+            // assessor intentionally leaves an unbound source unknown.
+            const publicBattleCondition = effect.condition.kind === 'battle-area-has-color' || effect.condition.kind === 'battle-area-has-keyword'
+            if (publicBattleCondition ? !isEffectConditionMet(effectState, context, effect)
+              : assessPublicCondition(createPlayerView(effectState, playerId), effect.condition, attacker.card.instanceId).state !== 'met') return false
+          }
+          return getEffectTargetCandidates(effectState, context, effect.target).some(target => {
+            const damage = getPublicEffectDamageByTarget(effectState, playerId, context, effect, [target.card.instanceId])?.get(target.card.instanceId) ?? 0
+            return damage >= getCookieEffectiveHp(target) && getCookieEffectiveHp(target) > 0
+          })
         }
         const bestRemaining = (current: GameState, depth: number): Potential => {
           const breakLimit = getBreakAreaLevel(current, opponentId) >= 10
@@ -124,17 +178,34 @@ export const createPublicAttackAllocationForecast = (options: { nodeBudget?: num
           if (options.shouldStop?.()) { truncated = true; break }
           const first = applyNormalPotential(publicState, attack)
           const rest = bestRemaining(first.state, 1)
-          results.push({ key: commandKey(attack), value: first.value + rest.value, attacks: 1 + rest.attacks, breakLimit: rest.breakLimit })
+          const firstKnockout = first.value > 0 || (!truncated && rewardYellow && !first.projectedThen && hasKnownFreeThenKnockout(first.state, attack))
+          results.push({
+            key: commandKey(attack),
+            value: first.value + rest.value,
+            continuationValue: rest.value,
+            firstKnockout,
+            attacks: 1 + rest.attacks,
+            breakLimit: rest.breakLimit,
+          })
           if (truncated) break
         }
         const hasBreakLimit = results.some(r => r.breakLimit)
         const best = Math.max(...results.filter(r => !hasBreakLimit || r.breakLimit).map(r => r.value))
         cache.set(playerId, truncated || !results.some(r => r.attacks >= 2) ? null
-          : new Map(results.map(r => [r.key, hasBreakLimit && !r.breakLimit ? -MISSED_BREAK_LIMIT_PENALTY : Math.max(-240, Math.min(0, r.value - best))])))
+          : new Map(results.map(r => [r.key, hasBreakLimit && !r.breakLimit
+              ? -MISSED_BREAK_LIMIT_PENALTY
+              : Math.max(-240, Math.min(0, r.value - best)) +
+              // Attack declarations stop the beam at the real response window.
+              // Value a payable later knockout once, so a nonlethal first attack
+              // can compete with drawing or deploying instead. This remains a
+              // public conditional forecast, with no unknown FLIP settlement.
+              // Yellow only bridges a nonlethal first attack; the ordinary model
+              // already values an immediate knockout. Keep green unchanged.
+              (rewardGreen || (rewardYellow && !r.firstKnockout) ? Math.min(120, r.continuationValue) : 0)])))
       }
     }
     const amount = cache.get(playerId)?.get(commandKey(command)) ?? 0
     return amount === 0 ? null : { id: 'attack-allocation' as const, amount,
-      detail: '公開普通傷害與單段原攻擊對象Then的條件式擊倒分配：優先保留可達Break上限的順序，同等擊倒收益交回既有風險評估；未結算未知FLIP／陷阱／其他Then。' }
+      detail: `公開普通傷害與單段原攻擊對象Then的條件式擊倒分配：優先保留可達Break上限的順序；${options.rewardYellowContinuation && hasKnownColorComposition(state, playerId, 'yellow') ? '黃色' : '綠色'}Lv.5另評估可支付的後續擊倒機會，未結算未知FLIP／陷阱／其他Then。` }
   }
 }

@@ -1,6 +1,6 @@
 import type { PlayerView } from '../../player-view'
 import type { PlayerId } from '../../types'
-import type { ActionIdentity } from './action-score'
+import type { ActionIdentity, ActionScoreContribution } from './action-score'
 import rawDefaultExperienceProfile from '../../../../data/ai/bs9-lv5-experience.json'
 
 /**
@@ -14,6 +14,99 @@ export interface AiDecisionProfile {
   totalDecisions: number
   byAction: Record<string, number>
   byCardAction: Record<string, Record<string, number>>
+  /** Selected Lv.5 MAIN decisions and speculative setup selections (diagnostic only). */
+  level5MainDecisionCount?: number
+  potentialSetupSelectedCount?: number
+  potentialSetupEligibleRootCommandCount?: number
+  lowOutputCardActionEligibleRootCommandCount?: number
+  lowOutputCardActionEligibleRootDecisionCount?: number
+  lowOutputCardActionSelectedCount?: number
+  breakHandoffEligibleRootCommandCount?: number
+  breakHandoffEligibleRootDecisionCount?: number
+  breakHandoffSelectedCount?: number
+  handPressureEligibleRootCandidateCount?: number
+  handPressureSelectedCount?: number
+  rootCandidateScore?: AiRootCandidateScoreProfile
+  ordinaryRootScore?: AiOrdinaryRootScoreProfile
+}
+
+export interface AiRootCandidateScore {
+  actionKind: string
+  relativeScore: number
+  publicEvaluationDelta: number
+  contributions: readonly Pick<ActionScoreContribution, 'id' | 'amount'>[]
+}
+
+export interface AiRootCandidateScoreExposure {
+  candidateCount: number
+  selected: AiRootCandidateScore
+  runnerUp?: AiRootCandidateScore
+  relativeScoreMargin?: number
+}
+
+export interface AiRootCandidateScoreAggregate {
+  exposure: number
+  actionKinds: Record<string, number>
+  relativeScoreTotal: number
+  publicEvaluationDeltaTotal: number
+  contributionCounts: Record<string, number>
+  contributionAmounts: Record<string, number>
+}
+
+export interface AiRootCandidateScoreProfile {
+  decisionCount: number
+  candidateCount: number
+  relativeScoreMarginCount: number
+  relativeScoreMarginTotal: number
+  selected: AiRootCandidateScoreAggregate
+  runnerUp: AiRootCandidateScoreAggregate
+}
+
+export interface AiOrdinaryRootCommandScore {
+  actionKind: string
+  relativeScore: number
+  /** Search hook score delta; may include public risk bonuses. */
+  publicViewScoreDelta: number
+  contributions: readonly Pick<ActionScoreContribution, 'id' | 'amount'>[]
+  selected: boolean
+}
+
+export interface AiOrdinaryRootScoreExposure {
+  evaluatedRootCommandCount: number
+  rootCommandEnumerationComplete: boolean
+  topCommands: readonly AiOrdinaryRootCommandScore[]
+  selectedCommandInTop8: boolean
+  selectedRank?: number
+  /** Only present when the selected ordinary command fell outside top-8. */
+  selectedCommand?: AiOrdinaryRootCommandScore
+  selectedVsTopScoreMargin?: number
+}
+
+export interface AiOrdinaryRootScoreAggregate {
+  exposure: number
+  actionKinds: Record<string, number>
+  relativeScoreTotal: number
+  publicViewScoreDeltaTotal: number
+  contributionCounts: Record<string, number>
+  contributionAmounts: Record<string, number>
+  selectedCount: number
+}
+
+export interface AiOrdinaryRootScoreProfile {
+  decisionCount: number
+  evaluatedRootCommandCount: number
+  completeRootEnumerationCount: number
+  incompleteRootEnumerationCount: number
+  selectedCommandCount: number
+  selectedCommandInTop8Count: number
+  selectedCommandOutsideTop8Count: number
+  selectedRankCounts: Record<string, number>
+  selectedVsTopScoreMarginCount: number
+  selectedVsTopScoreMarginTotal: number
+  topCommands: AiOrdinaryRootScoreAggregate
+  selectedInTop8: AiOrdinaryRootScoreAggregate
+  /** Aggregate only for selected ordinary commands outside the retained top-8. */
+  selectedOutsideTop8: AiOrdinaryRootScoreAggregate
 }
 
 export interface TournamentExperienceSource {
@@ -66,7 +159,7 @@ export const DEFAULT_LV5_TOURNAMENT_EXPERIENCE_PROFILE =
 
 const ZERO_ADJUSTMENT: TournamentExperienceAdjustment = {
   amount: 0,
-  detail: '沒有適用的 BS9 賽事經驗修正。',
+  detail: '沒有適用的卡牌賽事經驗修正。',
 }
 
 const clamp = (value: number, min: number, max: number): number =>
@@ -127,7 +220,7 @@ export const scoreTournamentExperience = (
     : profile.sampleCounts.actions[identity.kind] ?? 0
   return {
     amount,
-    detail: `BS9 瑞士賽事經驗：${sourceCard.id}／${identity.kind}，${amount > 0 ? '+' : ''}${amount}（${sampleCount} 筆公開樣本）。`,
+    detail: `${profile.scope.series.toUpperCase()} 公開對戰經驗：${sourceCard.id}／${identity.kind}，${amount > 0 ? '+' : ''}${amount}（${sampleCount} 筆公開樣本）。`,
   }
 }
 

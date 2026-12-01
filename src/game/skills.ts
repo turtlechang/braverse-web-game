@@ -25,6 +25,7 @@ import type {
   CardSkill,
   CookieCard,
   CookieInBattle,
+  EnergyCost,
   GameCard,
   GameState,
   OnPlayReplacement,
@@ -57,6 +58,43 @@ import { executeDeckToTrash } from './effects/deck-to-trash'
 export const getSkillUseKey = (
   source: GameState['players'][PlayerId]['battleArea'][number],
 ) => source.battleEntryId ?? source.card.instanceId
+
+/** Standby sources may remain in public zones; private-zone movement cancels them. */
+export const getPassiveCookieSkillTriggerSource = (
+  state: GameState,
+  playerId: PlayerId,
+  sourceInstanceId: string,
+): { card: CookieCard; skillUseKey: string } | undefined => {
+  const source = state.players[playerId].battleArea.find(
+    cookie => cookie.card.instanceId === sourceInstanceId,
+  )
+  const pending = state.pendingStageTrigger?.sourceKind === 'cookie-skill' &&
+    state.pendingStageTrigger.playerId === playerId &&
+    state.pendingStageTrigger.sourceInstanceId === sourceInstanceId
+    ? state.pendingStageTrigger : undefined
+  const publicCard = source?.card ?? (pending ? Object.values(state.players).flatMap(player => [
+    ...player.supportArea.map(support => support.card), ...player.discardPile, ...player.breakArea,
+    ...(player.stage ? [player.stage.card] : []),
+    ...player.battleArea.flatMap(cookie => [cookie.card, ...(cookie.equippedCards ?? []),
+      ...(cookie.awakenedUnderlay ?? []), ...cookie.hpCards.filter(card => cookie.faceUpHpCardInstanceIds?.includes(card.instanceId))]),
+  ]).find(card => card.instanceId === sourceInstanceId) : undefined)
+  if (publicCard?.type !== 'cookie') return undefined
+  const skill = publicCard.skill
+  const skillUseKey = pending?.sourceSkillUseKey ?? (source ? getSkillUseKey(source) : publicCard.instanceId)
+  return skill?.trigger === 'passive' &&
+    (!skill.yourTurn || state.activePlayerId === playerId) &&
+    (!skill.restSource || (source && !source.rested)) &&
+    (!skill.oncePerTurn || !state.skillUsesThisTurn.includes(skillUseKey))
+    ? { card: publicCard, skillUseKey }
+    : undefined
+}
+
+/** Legacy sourceEnergy on queued passive skills is an optional Support cost. */
+export const getPassiveCookieSkillTriggerEnergyCost = (
+  state: GameState,
+  playerId: PlayerId,
+  sourceInstanceId: string,
+): EnergyCost => getPassiveCookieSkillTriggerSource(state, playerId, sourceInstanceId)?.card.skill?.sourceEnergy ?? {}
 
 /** 回傳指定觸發時機真正要進入效果佇列的技能效果。 */
 export const getCookieSkillEffects = (
@@ -357,6 +395,7 @@ export const markSupportAreaDecreased = (
       sourceCardName: source.card.name,
       effectText: source.card.skill.text,
       sourceKind: 'cookie-skill',
+      sourceSkillUseKey: getSkillUseKey(source),
       effects,
       ...(source.card.skill.sourceEnergy
         ? { sourceEnergy: source.card.skill.sourceEnergy }
@@ -1443,7 +1482,9 @@ export const canActivateCookieSkill = (
     state.pendingStageTrigger ||
     (state.pendingAbilityEffect && !endPhaseActivation && !canInterruptAbilityForOnPlay(state, playerId, sourceInstanceId, trigger)) ||
     state.pendingEffectOrder ||
-    (state.pendingFaintEffects && state.pendingFaintEffects.length > 0) ||
+    (state.pendingFaintEffects && state.pendingFaintEffects.length > 0 &&
+      !(trigger === 'on-play' && state.pendingOnPlay?.nestedFaintEffect &&
+        state.pendingOnPlay.playerId === playerId && state.pendingOnPlay.sourceInstanceId === sourceInstanceId)) ||
     (state.pendingAfterDamageEffects && state.pendingAfterDamageEffects.length > 0)
   ) {
     return false

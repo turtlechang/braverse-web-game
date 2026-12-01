@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { auditGreenPromoRuntime } from './green-promo-contract'
 import type {
   AbilityCost,
   CardEffect,
@@ -2316,6 +2317,103 @@ const buildContract = (
   }
   const fullSourceText = Object.values(segments).join(' ')
   const flattenedRuntimeEffects = flattenRuntimeEffects(evidence)
+  const yellowPromoBase = record.baseCardNumber || record.cardNumber.split('@')[0]
+  if (yellowPromoBase === 'P-165' || yellowPromoBase === 'P-166') {
+    const card = evidence.card, punch = yellowPromoBase === 'P-165'
+    const other = (value: object, allowed: string[]) => Object.entries(value)
+      .some(([key, entry]) => entry !== undefined && !allowed.includes(key))
+    const printedDamage = (effect: CardEffect | undefined): boolean => effect?.kind === 'damage' &&
+      effect.amount === 1 && !other(effect, ['kind', 'amount', 'target', 'condition']) &&
+      effect.condition?.kind === 'arena-cookie-placed-in-break-this-turn' &&
+      !other(effect.condition, ['kind']) && effect.target?.side === 'opponent' &&
+      effect.target.min === (punch ? 1 : 0) && effect.target.max === 1 &&
+      (punch ? effect.target.attackTargetOnly === true : effect.target.attackTargetOnly === undefined) &&
+      !other(effect.target, punch ? ['side', 'min', 'max', 'attackTargetOnly'] : ['side', 'min', 'max'])
+    const skill = card?.type === 'cookie' ? card.skill : undefined
+    const bodyMatches = card?.type === 'cookie' && card.id === yellowPromoBase &&
+      card.level === (punch ? 2 : 1) && card.hp === (punch ? 4 : 2) && card.attack === (punch ? 3 : 1) &&
+      card.attackCost === (punch ? 3 : 1) && card.energyColor === 'yellow' && card.cardColor === 'yellow' &&
+      card.imageUrl === record.imageUrl && card.keywords?.length === 1 && card.keywords[0] === 'arena' &&
+      !card.flip && card.attackEnergyCost?.yellow === (punch ? 2 : 1) &&
+      (punch ? card.attackEnergyCost.neutral === 1 : card.attackEnergyCost.neutral === undefined) &&
+      !other(card.attackEnergyCost, punch ? ['yellow', 'neutral'] : ['yellow'])
+    const effectMatches = card?.type === 'cookie' && (punch
+      ? !skill && !(card.effects?.length) && card.attackEffects?.length === 1 && printedDamage(card.attackEffects[0])
+      : !(card.attackEffects?.length) && skill?.trigger === 'activate' && skill.oncePerTurn === true &&
+        !skill.restSource && !skill.yourTurn && !skill.oncePerGame && !skill.fromBreakArea &&
+        !skill.fromTrashArea && !skill.fromSupportArea && !skill.onPlayEffects?.length &&
+        skill.cost.energy?.yellow === 1 && !other(skill.cost.energy, ['yellow']) &&
+        skill.cost.discardHand === 0 && !other(skill.cost, ['energy', 'discardHand']) &&
+        skill.effects.length === 1 && printedDamage(skill.effects[0]) &&
+        card.effects?.length === 1 && printedDamage(card.effects[0]))
+    if (!bodyMatches || !effectMatches) {
+      blockers.push(`${yellowPromoBase} requires its complete printed body, price, timing, target and own Arena-to-Break event this turn`)
+    }
+  }
+  if ((record.baseCardNumber || record.cardNumber.split('@')[0]) === 'BS3-026') {
+    const card = evidence.card, skill = card?.type === 'cookie' ? card.skill : undefined
+    const other = (value: object, allowed: string[]) => Object.entries(value)
+      .some(([key, entry]) => entry !== undefined && !allowed.includes(key))
+    const printedEffect = (effect: CardEffect | undefined): boolean => effect?.kind === 'reorder-hp' &&
+      !other(effect, ['kind', 'target']) && effect.target.side === 'self' &&
+      effect.target.min === 0 && effect.target.max === 1 && !other(effect.target, ['side', 'min', 'max'])
+    if (card?.type !== 'cookie' || card.id !== 'BS3-026' || card.level !== 1 || card.hp !== 3 ||
+      card.attack !== 1 || card.attackCost !== 2 || card.energyColor !== 'yellow' || card.imageUrl !== record.imageUrl ||
+      card.attackEnergyCost?.yellow !== 1 || card.attackEnergyCost.neutral !== 1 || other(card.attackEnergyCost, ['yellow', 'neutral']) ||
+      !skill || skill.trigger !== 'on-play' || skill.restSource || skill.oncePerTurn || skill.oncePerGame ||
+      skill.onPlayFromBreakArea || !skill.cost.energy || skill.cost.energy.yellow !== 1 ||
+      other(skill.cost.energy, ['yellow']) || skill.cost.discardHand !== 0 || other(skill.cost, ['energy', 'discardHand']) ||
+      skill.effects.length !== 1 || !printedEffect(skill.effects[0]) || card.effects?.length !== 1 || !printedEffect(card.effects[0])) {
+      blockers.push('BS3-026 requires Y On Play, zero-to-one any own Cookie and full same-card HP reordering')
+    }
+  }
+  if ((record.baseCardNumber || record.cardNumber.split('@')[0]) === 'BS4-041') {
+    const card = evidence.card, item = card?.type === 'item' ? card.item : undefined
+    const other = (value: object, allowed: string[]) => Object.entries(value)
+      .some(([key, entry]) => entry !== undefined && !allowed.includes(key))
+    const printedEffect = (effect: CardEffect | undefined): boolean => {
+      if (effect?.kind !== 'gain-hp') return false
+      const count = effect.perBreakCard, target = effect.target
+      return effect.amount === 1 && !other(effect, ['kind', 'amount', 'perBreakCard', 'target']) &&
+        count?.exactLevel === 3 && count.energyColor === 'yellow' &&
+        !other(count, ['exactLevel', 'energyColor']) &&
+        target?.side === 'self' && target.min === 0 && target.max === 1 &&
+        !other(target, ['side', 'min', 'max'])
+    }
+    if (card?.type !== 'item' || card.id !== 'BS4-041' || card.energyColor !== 'yellow' ||
+      card.imageUrl !== record.imageUrl || !item || item.cost.yellow !== 2 || other(item.cost, ['yellow']) ||
+      other(item, ['cost', 'text', 'effects']) || item.effects.length !== 1 || !printedEffect(item.effects[0]) ||
+      card.effects?.length !== 1 || !printedEffect(card.effects[0])) {
+      blockers.push('BS4-041 requires YY, zero-to-one any own Cookie, +1 HP per own yellow LV3 Break Cookie')
+    }
+  }
+  const bs5SupportBase = record.baseCardNumber || record.cardNumber.split('@')[0]
+  if (bs5SupportBase === 'BS5-052' || bs5SupportBase === 'BS5-055') {
+    const card = evidence.card, skill = card?.type === 'cookie' ? card.skill : undefined
+    const spinach = bs5SupportBase === 'BS5-055'
+    const presentKeys = (value: object): number =>
+      Object.values(value).filter(entry => entry !== undefined).length
+    const printedEffect = (effect: CardEffect | undefined): boolean => {
+      if (!effect || (effect.kind !== 'gain-hp' && effect.kind !== 'modify-attack')) return false
+      const condition = effect.condition, target = effect.target
+      return effect.kind === (spinach ? 'modify-attack' : 'gain-hp') && effect.amount === 1 &&
+        (effect.kind !== 'modify-attack' || effect.duration === 'this-turn') &&
+        condition?.kind === 'support-count-at-least' && condition.count === 5 &&
+        presentKeys(condition) === 2 && target?.side === 'self' &&
+        target.min === 1 && target.max === 1 && target.sourceOnly === true && presentKeys(target) === 4
+    }
+    if (card?.type !== 'cookie' || card.id !== bs5SupportBase || card.level !== 1 ||
+      card.hp !== (spinach ? 2 : 3) || card.attack !== 1 || card.attackCost !== (spinach ? 1 : 2) ||
+      card.energyColor !== 'green' || card.imageUrl !== record.imageUrl ||
+      card.attackEnergyCost?.green !== (spinach ? 1 : 2) ||
+      presentKeys(card.attackEnergyCost ?? {}) !== 1 ||
+      !skill || skill.trigger !== 'on-play' || skill.oncePerTurn || skill.oncePerGame || skill.yourTurn || skill.restSource ||
+      !skill.cost.energy || presentKeys(skill.cost.energy) !== 0 || skill.cost.discardHand !== 0 ||
+      presentKeys(skill.cost) !== 2 || skill.effects.length !== 1 || !printedEffect(skill.effects[0]) ||
+      card.effects?.length !== 1 || !printedEffect(card.effects[0])) {
+      blockers.push('BS5 five-support On Play lacks the printed plain card-count threshold, source-only bonus or original body')
+    }
+  }
   // Bind this complete draw-then-buff clause to the executed item ability,
   // rather than its duplicate top-level presentation effects.
   if ((record.baseCardNumber || record.cardNumber.split('@')[0]) === 'ST6-013') {
@@ -5085,6 +5183,64 @@ export const analyzeOfficialCardBehavior = (
           : undefined,
   }
   const contract = buildContract(normalized, evidence)
+  if ((normalized.baseCardNumber || normalized.cardNumber.split('@')[0]) === 'BS9-088') {
+    const extra = extraConversion?.status === 'converted' ? extraConversion.extraDeckCard : undefined
+    const cookie = card?.type === 'cookie' ? card : undefined
+    const skill = cookie?.skill
+    const attack = cookie?.attackEffects?.[0]
+    const canonical = (value: unknown): string => Array.isArray(value)
+      ? `[${value.map(canonical).join(',')}]`
+      : value !== null && typeof value === 'object'
+        ? `{${Object.entries(value).filter(([, entry]) => entry !== undefined).sort(([a], [b]) => a.localeCompare(b))
+          .map(([key, entry]) => `${JSON.stringify(key)}:${canonical(entry)}`).join(',')}}`
+        : JSON.stringify(value) ?? 'undefined'
+    const same = (value: unknown, expected: unknown) => canonical(value) === canonical(expected)
+    const revealEffects = [{
+      kind: 'reveal-top-deck', match: { type: 'cookie', energyColor: 'blue', level: 2 },
+      effects: [
+        { kind: 'gain-hp', amount: 2, target: { side: 'self', min: 1, max: 1, sourceOnly: true } },
+        { kind: 'draw-up-to', max: 2 },
+      ],
+    }]
+    if (!extra || !cookie || cookie.id !== 'BS9-088' || cookie.name !== 'Pure Vanilla Cookie' ||
+        cookie.cardColor !== 'blue' || cookie.energyColor !== 'blue' || cookie.level !== 3 || cookie.hp !== 0 ||
+        cookie.attack !== 4 || cookie.attackCost !== 3 || !same(cookie.attackEnergyCost, { blue: 3 }) ||
+        extra.extraDeckPlayMode !== 'awaken' || extra.awakenHpBonus !== 0 || extra.extraDeckPlayCost ||
+        !same(extra.playRequirement, { kind: 'cookie-placed-from-battle-to-deck-bottom-this-turn', side: 'self' }) ||
+        !same(extra.awakenRequirement, { targetName: 'Pure Vanilla Cookie', allowPriorTurnTarget: true }) ||
+        !skill || skill.trigger !== 'on-play' || skill.oncePerTurn || skill.yourTurn || skill.restSource ||
+        !same(skill.cost, { energy: {}, discardHand: 0 }) || !same(skill.effects, revealEffects) ||
+        cookie.attackEffects?.length !== 1 || attack?.kind !== 'optional-cost-attack' ||
+        !same(attack.cost, { energy: { blue: 1 }, discardHand: 0 }) ||
+        !same(attack.effects, [{ kind: 'gain-hp', amount: 1, target: { side: 'self', min: 0, max: 1 } }])) {
+      contract.blockers.push('BS9-088 requires HP+0, the own battle-to-deck-bottom event, an unrestricted same-name target, and the conditional reveal HP then optional draw')
+    }
+  }
+  if ((normalized.baseCardNumber || normalized.cardNumber.split('@')[0]) === 'BS7-092') {
+    const cookie = card?.type === 'cookie' ? card : undefined
+    const skill = cookie?.skill
+    const printedSkill = "When this Cookie faints, if there are 7 【Arena】 cards or more in your trash, select up to 1 of your opponent's Cookies. That Cookie receives 1 damage."
+    const printedEffect: CardEffect = {
+      kind: 'damage', amount: 1,
+      target: { side: 'opponent', min: 0, max: 1 },
+      condition: { kind: 'trash-keyword-count-at-least', keyword: 'arena', count: 7 },
+    }
+    const extraClauses = Boolean(skill && (
+      skill.onPlayEffects?.length || skill.faintEffects?.length ||
+      skill.friendlyFaintEffects?.length || skill.passiveEffects?.length ||
+      skill.faintOptional || skill.endPhase || skill.afterDamage ||
+      skill.fromBreakArea || skill.onPlayFromBreakArea || skill.fromTrashArea ||
+      skill.fromSupportArea || skill.specialPlayCost || skill.sourceEnergy
+    ))
+    if (normalized.skill.text !== printedSkill || !cookie || !skill || extraClauses ||
+      skill.trigger !== 'passive' || !skill.faint || skill.yourTurn || skill.restSource ||
+      skill.oncePerTurn || skill.oncePerGame ||
+      JSON.stringify(skill.cost) !== JSON.stringify({ energy: {}, discardHand: 0 }) ||
+      JSON.stringify(skill.effects) !== JSON.stringify([printedEffect]) ||
+      JSON.stringify(cookie.effects) !== JSON.stringify([printedEffect])) {
+      contract.blockers.push('BS7-092 faint damage requires 7 Arena cards in the owner trash and an optional opposing Cookie target')
+    }
+  }
   if ((normalized.baseCardNumber || normalized.cardNumber.split('@')[0]) === 'ST10-009') {
     const cookie = card?.type === 'cookie' ? card : undefined
     const skill = cookie?.skill
@@ -5291,7 +5447,7 @@ export const analyzeOfficialCardBehavior = (
     if (marker === 'bl') return evidence.skill?.trigger === 'block'
     return true
   })
-  const errors = [...contract.blockers]
+  const errors = [...contract.blockers, ...auditGreenPromoRuntime(normalized.baseCardNumber || normalized.cardNumber.split('@')[0], card)]
   if (!paymentCovered) errors.push('payment evidence missing')
   if (!costCovered) errors.push('cost evidence missing')
   if (!targetCovered) errors.push('target evidence unresolved')

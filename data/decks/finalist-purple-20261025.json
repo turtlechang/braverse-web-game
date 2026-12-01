@@ -1,0 +1,123 @@
+{
+  "id": "tournament-20261025-purple-finalist",
+  "name": "純紫（2026 S3 Final 四強）",
+  "color": "purple",
+  "format": "standard",
+  "author": "2026 S3 Final 四強選手",
+  "sourceUrl": "",
+  "source": {
+    "kind": "user-provided-deck-image",
+    "filename": "HVsoYE9bAAAA3dK.jpg",
+    "sha256": "fb84aa6a65c3a14cb457e56a4c9eabb51ab595a82e59b5b383519853b491ce9e",
+    "event": {
+      "date": "2026-10-25",
+      "name": "Brave League 2026 S3 Final 台灣地區",
+      "placement": "top-four"
+    },
+    "printingPolicy": "Playable card numbers use the current pool; the user-supplied tournament image is recorded by filename and hash."
+  },
+  "entries": [
+    {
+      "cardNumber": "ST10-002",
+      "count": 2
+    },
+    {
+      "cardNumber": "BS10-122",
+      "count": 3
+    },
+    {
+      "cardNumber": "ST10-008",
+      "count": 3
+    },
+    {
+      "cardNumber": "BS11-089",
+      "count": 3
+    },
+    {
+      "cardNumber": "BS11-087",
+      "count": 4
+    },
+    {
+      "cardNumber": "BS8-119",
+      "count": 2
+    },
+    {
+      "cardNumber": "ST5-007",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS10-120",
+      "count": 4
+    },
+    {
+      "cardNumber": "BS8-120",
+      "count": 3
+    },
+    {
+      "cardNumber": "BS6-101",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS5-100",
+      "count": 4
+    },
+    {
+      "cardNumber": "BS2-062",
+      "count": 4
+    },
+    {
+      "cardNumber": "ST10-007",
+      "count": 4
+    },
+    {
+      "cardNumber": "BS11-076",
+      "count": 2
+    },
+    {
+      "cardNumber": "BS10-100",
+      "count": 4
+    },
+    {
+      "cardNumber": "ST10-013",
+      "count": 3
+    },
+    {
+      "cardNumber": "ST5-017",
+      "count": 2
+    },
+    {
+      "cardNumber": "ST5-020",
+      "count": 4
+    },
+    {
+      "cardNumber": "BS11-082",
+      "count": 3
+    },
+    {
+      "cardNumber": "BS10-113",
+      "count": 2
+    },
+    {
+      "cardNumber": "BS2-080",
+      "count": 2
+    }
+  ],
+  "extraDeckEntries": [
+    {
+      "cardNumber": "BS11-091",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS10-123",
+      "count": 2
+    },
+    {
+      "cardNumber": "BS9-102",
+      "count": 1
+    },
+    {
+      "cardNumber": "BS8-104",
+      "count": 2
+    }
+  ]
+}

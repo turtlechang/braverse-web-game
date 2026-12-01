@@ -51,17 +51,16 @@ describe('BS3-025 Golden Cheese Cookie', () => {
 })
 
 // =====================================
-// BS3-026 Linzer Cookie - view-hp
+// BS3-026 Linzer Cookie - printed view and HP reorder
 // =====================================
 describe('BS3-026 Linzer Cookie', () => {
-  it('converts to on-play skill with view-hp', () => {
+  it('converts to on-play skill with the printed HP reorder', () => {
     const skill = convertOfficialCookieSkill(findBs3Card('BS3-026'))
     expect(skill).toBeTruthy()
     expect(skill!.trigger).toBe('on-play')
     expect(skill!.effects[0]).toMatchObject({
-      kind: 'view-hp',
+      kind: 'reorder-hp',
       target: { side: 'self', min: 0, max: 1 },
-      optional: true,
     })
   })
 })

@@ -100,11 +100,14 @@ const exposedValueForAttack = (
  * 建立公開資訊下的有限 Min 節點：
  * - no-response 永遠存在；
  * - unknown-hand-envelope 只使用對手公開手牌張數，不猜測卡面；
- * - visible-* 只由對手戰鬥區／支援區／棄牌區／Break／Stage 的能力證據建立。
+ * - 預設 visible-* 沿用所有公開區能力證據。
+ * - currentPublicSourcesOnly 為隔離比較模式；目前未接入實際搜尋排序，
+ *   只保留戰鬥區／Stage 來源，不代表已驗證全部費用與發動條件。
  */
 export const evaluatePublicResponseMinimax = (
   view: PlayerView,
   identity: ActionIdentity,
+  options: { currentPublicSourcesOnly?: boolean } = {},
 ): OpponentResponseEstimate => {
   if (identity.kind !== 'attack') {
     return neutralEstimate('非攻擊行動，不套用公開回應 Min 節點。')
@@ -130,8 +133,8 @@ export const evaluatePublicResponseMinimax = (
     view.opponent.handCount,
     activeSupportCount,
   )
-  // 沒有活躍支援時，對手無法支付未知回應卡的代價；未知手牌 envelope
-  // 不成立，只保留公開區能力證據的 visible branch。
+  // 此模型將未知手牌 envelope 限於仍有活躍支援的局面，另保留公開
+  // 能力證據的 visible branch；這不是所有零能量回應均不合法的判定。
   const handSignal = hiddenHandEnergyCapacity > 0
     ? Math.min(0.42, view.opponent.handCount * 0.055)
     : 0
@@ -183,6 +186,15 @@ export const evaluatePublicResponseMinimax = (
   for (const capability of responseModels) {
     const kind = branchKindForCapability(capability)
     if (!kind) continue
+    if (options.currentPublicSourcesOnly) {
+      // A historical card informs the hidden-hand prior above; it is not a
+      // second, currently available field response. Support cards are energy,
+      // and a public Trap in the trash is not a known Trap in the hidden hand.
+      const inBattle = capability.cardIndex < view.opponent.battleArea.length
+      const inStage = view.opponent.stage !== null &&
+        capability.cardIndex === models.length - 1 && capability.source === 'stage'
+      if (kind === 'visible-trap' || !(inBattle || inStage)) continue
+    }
     evidenceByKind.set(kind, (evidenceByKind.get(kind) ?? 0) + 1)
   }
   const kindBoost: Record<VisibleResponseBranchKind, number> = {

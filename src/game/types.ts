@@ -262,7 +262,7 @@ export interface ExtraDeckCard {
   playRequirement?: EffectCondition
   /**
    * `extra` 卡型未必代表直接進入戰鬥區：BS8 的部分卡會改為 Awaken 疊放。
-   * Awaken 會依 `awakenRequirement` 對本回合指定來源的同名 Cookie 覆蓋；
+   * Awaken 依 `awakenRequirement` 對符合逐卡條件的同名 Cookie 覆蓋；
    * 不得由 UI 或 AI 以卡號特判目標。
    */
   extraDeckPlayMode?: 'enter-battle' | 'awaken'
@@ -274,6 +274,8 @@ export interface ExtraDeckCard {
     targetName: string
     /** Optional source-area restriction; omitted when the card accepts any battle-area copy. */
     playedFrom?: 'break' | 'trash'
+    /** The printed requirement allows an existing target from an earlier turn. */
+    allowPriorTurnTarget?: boolean
     /** Optional printed maximum remaining HP for the Awaken target. */
     maxRemainingHp?: number
     /** 官方文字要求目標具備可用的 Special Play 代價。 */
@@ -325,6 +327,8 @@ export interface EffectTargetSelector {
    */
   allMatching?: boolean
   excludeSource?: boolean
+  /** 排除該基礎卡號的所有副本與異圖；不可用來源 instance 或翻譯卡名代替。 */
+  excludeCardId?: string
   sourceOnly?: boolean
   remainingHp?: number
   maxRemainingHp?: number
@@ -529,6 +533,11 @@ export interface OpponentTrashCountAtMostCondition {
 
 export interface CookiePlacedFromBattleToDeckThisTurnCondition {
   kind: 'cookie-placed-from-battle-to-deck-this-turn'
+  side: EffectTargetSide
+}
+
+export interface CookiePlacedFromBattleToDeckBottomThisTurnCondition {
+  kind: 'cookie-placed-from-battle-to-deck-bottom-this-turn'
   side: EffectTargetSide
 }
 
@@ -966,6 +975,7 @@ export type EffectCondition =
   | OpponentTrashCountAtLeastCondition
   | OpponentTrashCountAtMostCondition
   | CookiePlacedFromBattleToDeckThisTurnCondition
+  | CookiePlacedFromBattleToDeckBottomThisTurnCondition
   | ArenaCookiePlacedFromBattleToDeckBottomThisTurnCondition
   | SupportCountAtLeastCondition
   | SupportColorCountAtLeastCondition
@@ -1302,6 +1312,8 @@ export interface SupportToTrashEffect {
   amount: number
   side?: EffectTargetSide
   activeOnly?: boolean
+  /** P-177: only already rested support cards may be selected. */
+  restedOnly?: boolean
   /** Restrict support cards by an official keyword (for example Arena). */
   keyword?: CardKeyword
   optional?: boolean
@@ -2882,11 +2894,15 @@ export interface PlayerState {
   id: PlayerId
   name: string
   deck: GameCard[]
+  /** Original main-deck card numbers, known only to this player through PlayerView. */
+  deckComposition?: string[]
   /**
    * 獨立於 60 張主牌組，不會被洗入、抽入或 Refresh。
    * Optional preserves pre-BS8 replay snapshots; `createGame` always writes `[]`.
    */
   extraDeck?: ExtraDeckCard[]
+  /** Original EXTRA Deck card numbers, known only to this player through PlayerView. */
+  extraDeckComposition?: string[]
   hand: GameCard[]
   battleArea: CookieInBattle[]
   supportArea: SupportCard[]
@@ -3263,6 +3279,8 @@ export interface GameState {
   pendingOnPlay?: {
     playerId: PlayerId
     sourceInstanceId: string
+    /** On Play created while resolving a faint effect, before remaining faint effects. */
+    nestedFaintEffect?: boolean
     origin?: 'hand' | 'trash' | 'support' | 'break' | 'extra-deck' | 'deck'
   } | null
   pendingDrawUpTo?: {
@@ -3311,6 +3329,8 @@ export interface GameState {
   arenaCookieDealtEffectDamageThisTurn?: Partial<Record<PlayerId, boolean>>
   /** A Cookie left battle for its owner's deck top/bottom during this turn. */
   cookiesPlacedFromBattleToDeckThisTurn?: Partial<Record<PlayerId, boolean>>
+  /** Actual Cookie movement from its owner's battle area to that owner's deck bottom. */
+  cookiesPlacedFromBattleToDeckBottomThisTurn?: Partial<Record<PlayerId, boolean>>
   /** Actual Arena Cookie movement from its owner's battle area to that owner's deck bottom. */
   arenaCookiesPlacedFromBattleToDeckBottomThisTurn?: Partial<Record<PlayerId, boolean>>
   /** Discarded hand cards whose trigger was caused by a Shadow Milk effect. */
@@ -3515,6 +3535,8 @@ export interface GameState {
     sourceCardName: string
     effectText: string
     sourceKind?: 'stage' | 'cookie-skill' | 'cookie-equip'
+    /** Original battle entry owns this waiting Once use, even after public movement. */
+    sourceSkillUseKey?: string
     /** Attack-declaration equipment remains attached to this host while its trigger resolves. */
     hostInstanceId?: string
     effects?: CardEffect[]
@@ -3556,6 +3578,8 @@ export interface GameState {
      * 不是外層技能／物品效果佇列。避免巢狀昏厥時誤覆寫或誤推進外層索引。
      */
     isFaintEffectContinuation?: boolean
+    /** On Play started within a faint effect, before the remaining faint queue. */
+    nestedFaintEffect?: boolean
     trigger?: 'activate' | 'on-play' | 'passive' | 'attacker-faint' | 'departure'
     effects: CardEffect[]
     effectIndex: number

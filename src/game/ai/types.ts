@@ -1,10 +1,11 @@
 import type { CardEffect, GameCard, GameState, PlayerId } from '../types'
-import type { ActionScoreBreakdown } from './strategy/action-score'
+import type { ActionScoreBreakdown, ActionScoreContribution } from './strategy/action-score'
 import type { KnowledgeState } from './strategy/knowledge-state'
 import type { AiStrategyMemory } from './strategy/session'
 import type { OpponentResponseEstimate } from './strategy/opponent-response'
 import type { OpponentEndgameForecast } from './strategy/endgame-forecast'
 import type { EndgameSurvivalAssessment } from './strategy/endgame-survival'
+import type { NextTurnBreakThreatMode } from './strategy/next-turn-break-threat'
 import type { OptionalCostDefenseAssessment } from './strategy/defensive-reserve'
 import type { PublicStateEvaluationBreakdown } from './strategy/state-evaluation'
 import type { TacticalPlan } from './strategy/tactical-plans'
@@ -18,14 +19,58 @@ import type {
 } from './strategy/search-telemetry'
 import type {
   AiDecisionProfile,
+  AiOrdinaryRootScoreExposure,
+  AiRootCandidateScoreExposure,
   AiTournamentExperienceProfile,
 } from './strategy/tournament-experience'
+import type { MaskedPpoModel, MaskedPpoTransition } from './strategy/ppo'
+import type { BraverseSearchAlgorithm, BraverseSearchTrace } from './strategy/braverse-search'
+import type { MccfrRegretStore } from './strategy/mccfr'
+
+export interface AiAdvancedSearchOptions {
+  algorithm: BraverseSearchAlgorithm
+  iterations?: number
+  maxPlies?: number
+  timeBudgetMs?: number
+  maxNodesPerTraversal?: number
+  /** Experimental: retain bounded MCCFR regret state for this player through one match. */
+  mccfrMemory?: 'decision' | 'match'
+  /** Experimental: search alternatives only within Lv.5's chosen root command kind. */
+  restrictRootCommandKind?: boolean
+  /** Experimental: compare the proposed root move with the baseline on shared samples. */
+  pairedRootConfirmation?: boolean
+  /** Experimental: discount early board value when printed attacks need more support. */
+  openingAttackReadiness?: boolean
+  /** Experimental: complete an unmatched opponent deck from publicly observed cards. */
+  usePublicOpponentPrior?: boolean
+  /** Benchmark-only eligibility filter for ordinary Lv.5 root actions. */
+  rootActions?: readonly AiActionType[]
+}
 
 export type AiLevel = 1 | 2 | 3 | 4 | 5
+
+/** Opt-in public-only context for a skipped legal attack; excludes command/card identities. */
+export interface PublicLegalAttackSkipDiagnostic {
+  playerId: PlayerId
+  turnNumber: number
+  phase: GameState['phase']
+  decisionLevel: AiLevel
+  legalAttackCount: number
+  publicLethalCount: number
+  maxPublicDamage: number
+  selectionPath: 'advanced-search' | 'standard-search' | 'standard-fallback' | 'baseline'
+  reasonContributions: readonly Pick<ActionScoreContribution, 'id' | 'amount'>[]
+  advancedSearch?: Pick<BraverseSearchTrace,
+    'algorithm' | 'selected' | 'reason' | 'completedIterations' | 'stoppedByTimeBudget'>
+  standardSearch?: Pick<Lv4SearchTelemetry,
+    'stopReason' | 'fallbackUsed' | 'nodesGenerated' | 'elapsedMs'>
+}
 
 export interface AiStepOptions {
   /** Inject a search clock for reproducible bounded-node benchmarks. */
   searchNow?: () => number
+  /** Per-match MCCFR memory injected by the detailed simulation harness. */
+  mccfrRegretStore?: MccfrRegretStore<PlayerId>
   /** AI 等級；預設 2（現行啟發式）。1 為隨機合法操作，3 為評估式打分。 */
   level?: AiLevel
   /** Lv.1 隨機性的種子；相同種子與局面必產生相同決策。 */
@@ -38,10 +83,22 @@ export interface AiStepOptions {
   /** 同一場對局由上一個 AiDecisionReason 回傳的公開資訊策略記憶。 */
   memory?: AiStrategyMemory
   /**
-   * 只在 Lv.5 套用的 BS9 賽事經驗；null 明確停用，供 baseline／holdout
+   * 只在 Lv.5 套用的指定系列賽事經驗；null 明確停用，供 baseline／holdout
    * 對照使用。經驗本身只包含公開己方卡片／動作的有界權重。
    */
   experienceProfile?: AiTournamentExperienceProfile | null
+  /** Optional PPO challenger; refines legal same-kind root choices in support/main phases. */
+  ppoModel?: MaskedPpoModel
+  /** Benchmark option to keep Lv.5's first support decision for both seats. */
+  ppoPreserveOpeningSupport?: boolean
+  /** Capture numeric, PlayerView-derived PPO samples for offline training. */
+  recordPpoTrace?: boolean
+  /** Uses the Lv.5 search defaults when omitted. Pass null for the ordinary-only benchmark. */
+  advancedSearch?: AiAdvancedSearchOptions | null
+  /** Benchmark-only Lv.5 ordinary-search override for the existing -70 signal. */
+  attackTempoPenalty?: number
+  /** Benchmark-only Lv.5 forecast of nominal public attacks next turn. */
+  nextTurnBreakThreat?: NextTurnBreakThreatMode
 }
 
 export interface AiDecisionReason {
@@ -59,12 +116,42 @@ export interface AiDecisionReason {
   opponentEndgame?: OpponentEndgameForecast
   /** 實際被選中的通用 Combo plan；供同局記憶延續，不影響合法性。 */
   tacticalPlan?: TacticalPlan
+  /** Root-only, public counts for the potential setup haircut experiment. */
+  potentialSetupExposure?: {
+    eligible: number
+    selected: boolean
+  }
+  /** Root-level count of low-public-value stage/item actions with no visible follow-up. */
+  lowOutputCardActionExposure?: {
+    eligibleCommands: number
+    eligibleRootDecision: boolean
+    selected: boolean
+  }
+  /** Root-level public exposure for the late-Break phase-handoff diagnostic. */
+  breakHandoffExposure?: {
+    eligibleCommands: number
+    eligibleRootDecision: boolean
+    selected: boolean
+  }
+  /** Root-only public exposure for low-hand consumption telemetry. */
+  handPressureExposure?: {
+    eligibleRootCandidateCount: number
+    selected: boolean
+  }
+  /** Root-only selected/runner-up score summary; excludes candidate identities. */
+  rootCandidateScoreExposure?: AiRootCandidateScoreExposure
+  /** Root-only top ordinary-command scores from the depth-0 search expansion. */
+  ordinaryRootScoreExposure?: AiOrdinaryRootScoreExposure
   /** Lv.5 最後採用的公開狀態評估分項；不含隱藏資訊。 */
   publicEvaluation?: PublicStateEvaluationBreakdown
   /** Lv.5 Break 6–9 的公開終局生存資源評估。 */
   endgameSurvival?: EndgameSurvivalAssessment
   /** Lv.5 可選攻擊後效果是否保留唯一公開防守陷阱。 */
   optionalCostDefense?: OptionalCostDefenseAssessment
+  /** Present only when an opt-in PPO checkpoint selected a support-phase command. */
+  ppoTrace?: MaskedPpoTransition
+  /** Search decision or fail-closed fallback telemetry for an opt-in challenger. */
+  advancedSearchTrace?: BraverseSearchTrace
 }
 
 /** 允許同一場對局由不同玩家分別套用 baseline／訓練後 profile。 */
@@ -79,6 +166,15 @@ export interface SimulateAiMatchOptions {
   experienceProfile?: AiTournamentExperienceProfile | null
   /** 若指定玩家欄位，會覆蓋 shared experienceProfile；null 代表明確停用。 */
   experienceProfileByPlayer?: AiExperienceProfileByPlayer
+  ppoModelByPlayer?: Partial<Record<PlayerId, MaskedPpoModel>>
+  ppoPreserveOpeningSupport?: boolean
+  recordPpoTrace?: boolean
+  /** Collect sanitized public reasons for missed attacks; benchmark-only opt-in. */
+  recordPublicDecisionDiagnostics?: boolean
+  advancedSearchByPlayer?: Partial<Record<PlayerId, AiAdvancedSearchOptions | null>>
+  /** Benchmark-only per-player Lv.5 ordinary-search override. */
+  attackTempoPenaltyByPlayer?: Partial<Record<PlayerId, number>>
+  nextTurnBreakThreatByPlayer?: Partial<Record<PlayerId, NextTurnBreakThreatMode>>
 }
 
 export type AiActionType =
@@ -109,6 +205,14 @@ export type AiActionType =
   | 'resolve-optional-cost-attack'
   | 'resolve-stage-trigger'
   | 'error'
+
+/** Privacy-safe context for the first terminal simulation failure. */
+export interface AiFailureContext {
+  playerId: PlayerId
+  turnNumber: number
+  phase: GameState['phase']
+  action: AiActionType | 'unknown'
+}
 
 export interface AiEffectSelection {
   sourceInstanceId: string
@@ -282,4 +386,11 @@ export interface AiDetailedResult {
   pendingStrategyTelemetryByPlayer: Record<PlayerId, readonly PendingStrategyTelemetry[]>
   /** 依實際控制玩家彙總的公開卡片／動作決策樣本，供賽事訓練使用。 */
   decisionProfileByPlayer: Record<PlayerId, AiDecisionProfile>
+  /** Numeric PlayerView-derived training samples; empty unless explicitly recorded. */
+  ppoTransitionsByPlayer: Record<PlayerId, readonly MaskedPpoTransition[]>
+  advancedSearchTracesByPlayer: Record<PlayerId, readonly BraverseSearchTrace[]>
+  /** Present only when requested; contains public aggregate context, never card identities. */
+  legalAttackSkipDiagnosticsByPlayer?: Record<PlayerId, readonly PublicLegalAttackSkipDiagnostic[]>
+  /** Present only when the simulation stops on invalid action, deadlock, or turn cap. */
+  failureContext?: AiFailureContext
 }

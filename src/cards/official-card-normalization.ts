@@ -84,6 +84,20 @@ const BS4_VARIANT_DAMAGE_ERRATA: Record<
 export const normalizeKnownOfficialCardRecord = (
   sourceCard: OfficialCardRecord,
 ): OfficialCardRecord => {
+  // Original yellow frame and exact Korean official record agree. Raw MIX
+  // describes its mixed attack cost, not a printed wild support-energy ability.
+  if (sourceCard.cardNumber === 'BS7-034' && sourceCard.name === 'Serious Paladin Trainee' &&
+    sourceCard.imageUrl === 'https://cookierunbraverse.com/data/en_storage/6JOWfNnsH-cX6g0Z92FYyA.webp' &&
+    sourceCard.color === null && sourceCard.energyType === 'MIX') {
+    sourceCard = { ...sourceCard, color: 'YELLOW' }
+  }
+  // The inspected Buttercup original prints Arena and excludes [P-104], while
+  // the API omits the badge and substitutes its English name. Preserve raw JSON.
+  if (sourceCard.cardNumber === 'P-104' &&
+    sourceCard.imageUrl === 'https://cookierunbraverse.com/data/en_storage/4J5geOivFB3dd1HgSH4I9w.webp') {
+    sourceCard = { ...sourceCard, keywords: [...new Set([...sourceCard.keywords, 'Arena'])],
+      skill: { ...sourceCard.skill, text: sourceCard.skill.text?.replace('[Buttercup Cookie]', '[P-104]') ?? null } }
+  }
   // Both complete Peppermint prints have B/1 and the same FLIP. The P API misplaced the attack in skill.
   if (['BS12-058', 'BS12-058@1'].includes(sourceCard.cardNumber) && sourceCard.name === 'Peppermint Cookie' &&
     ['https://cookierunbraverse.com/data/en_storage/YWOZpSkubKPuMduhbpKvyQ.webp', 'https://cookierunbraverse.com/data/en_storage/pIdsbTerZCo9bbYa5ZIfhA.webp'].includes(sourceCard.imageUrl)) {
@@ -220,9 +234,9 @@ export const normalizeKnownOfficialCardRecord = (
     }
   }
 
-  // P-175/176 append an unrelated bilingual transcript to the English attack field.
+  // P-175/176/177 append a bilingual transcript to the English attack field.
   // Keep the raw feed intact; consume only the printed English attack at this boundary.
-  if (['P-175', 'P-176'].includes(sourceCard.baseCardNumber) && sourceCard.attackText?.includes('Card Name :')) {
+  if (['P-175', 'P-176', 'P-177'].includes(sourceCard.baseCardNumber) && sourceCard.attackText?.includes('Card Name :')) {
     sourceCard = { ...sourceCard, attackText: sourceCard.attackText.split('Card Name :')[0].trim() }
   }
   return sourceCard

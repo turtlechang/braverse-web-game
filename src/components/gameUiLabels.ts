@@ -39,6 +39,10 @@ export const AI_DECK_OPTIONS: { value: Bs12AiPresetDeckChoice | CommunityDeckCho
   { value: 'cookierift-1290', label: '社群 黑色｜Pierre Poliviere' },
   { value: 'cookierift-1291', label: '社群 黃色｜Immortal Cheese (Ver 1)' },
   { value: 'cookierift-1295', label: '社群 紅色｜Basic red' },
+  { value: 'tournament-20261025-nightowl', label: '賽事 五色｜祖墳燃燒大法師（夜貓）' },
+  { value: 'tournament-20261025-eutene', label: '賽事 黃色｜競技場黃（年子）' },
+  { value: 'tournament-20261025-teacatchi', label: '賽事 綠色｜競技場綠（TeaCatChi）' },
+  { value: 'tournament-20261025-purple-finalist', label: '賽事 紫色｜純紫（四強）' },
 ]
 
 export const phaseLabels: Record<TurnPhase, string> = {
@@ -110,6 +114,10 @@ export const deckChoiceLabel: Record<DeckChoice, string> = {
   'cookierift-1290': '社群 黑色｜Pierre Poliviere',
   'cookierift-1291': '社群 黃色｜Immortal Cheese (Ver 1)',
   'cookierift-1295': '社群 紅色｜Basic red',
+  'tournament-20261025-nightowl': '賽事 五色｜祖墳燃燒大法師（夜貓）',
+  'tournament-20261025-eutene': '賽事 黃色｜競技場黃（年子）',
+  'tournament-20261025-teacatchi': '賽事 綠色｜競技場綠（TeaCatChi）',
+  'tournament-20261025-purple-finalist': '賽事 紫色｜純紫（四強）',
   'bs12-blue-arena': 'BS12 藍色｜Arena',
   'bs12-green-arena': 'BS12 綠色｜Arena',
   'bs12-yellow-arena': 'BS12 黃色｜Arena',

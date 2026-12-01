@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "provider": "CookieRun: Braverse official website",
+    "pageUrl": "https://cookierunbraverse.com/en/cardList",
+    "datasetUrl": "https://cookierunbraverse.com/data/json/cardList_en.json",
+    "locale": "en",
+    "fetchedAt": "2026-10-21T08:02:39.551Z",
+    "totalAvailable": 2281,
+    "matchedAvailable": 4,
+    "importedCount": 4,
+    "filter": { "categoryTitle": null, "cardNumbers": ["P-167", "P-168", "P-177", "P-177@1"] },
+    "imagesDownloaded": false,
+    "candidateStatus": "promotion-ready"
+  },
+  "cards": [
+    {
+      "sourceId": 55744,
+      "locale": "en",
+      "cardNumber": "P-167",
+      "baseCardNumber": "P-167",
+      "variant": null,
+      "name": "Melon Soda Cookie",
+      "type": "cookie",
+      "officialType": "COOKIE",
+      "rarity": "P",
+      "grade": "PROMOTION",
+      "level": 2,
+      "hp": 3,
+      "energyType": "GREEN",
+      "color": "GREEN",
+      "skill": {
+        "name": "{sk} Soda Blast",
+        "text": "【On Play】 Play up to 1 {G} Cookie from your support area."
+      },
+      "attackText": "<{G}{G}> Melon Soda Cannon {da} 2\r\nThen, during this turn, if a Cookie has been played from your support area, draw up to 1 card from your deck.",
+      "flipText": null,
+      "keywords": [
+        "Arena"
+      ],
+      "product": {
+        "id": 99,
+        "title": "The Oven Crown Cup promotion Pack vol.12",
+        "category": null
+      },
+      "restrictions": {
+        "banned": false,
+        "limited": false
+      },
+      "flags": {
+        "enabled": true,
+        "hidden": false,
+        "extra": false
+      },
+      "imageUrl": "https://cookierunbraverse.com/data/en_storage/fswCEk9snwIBpiQghN-pxw.webp",
+      "officialUpdatedAt": "2026-09-08T05:16:35.000Z",
+      "sourceUrl": "https://cookierunbraverse.com/data/json/cardList_en.json"
+    },
+    {
+      "sourceId": 55745,
+      "locale": "en",
+      "cardNumber": "P-168",
+      "baseCardNumber": "P-168",
+      "variant": null,
+      "name": "Gingerbrave",
+      "type": "cookie",
+      "officialType": "COOKIE",
+      "rarity": "P",
+      "grade": "PROMOTION",
+      "level": 1,
+      "hp": 2,
+      "energyType": "GREEN MIX",
+      "color": "GREEN",
+      "skill": {
+        "name": "{sk} Extremely Bold Run",
+        "text": "If this Cookie was played from your support area, this Cookie gains +1 HP."
+      },
+      "attackText": "<{G}{N}> Brave Dash {da} 2",
+      "flipText": null,
+      "keywords": [
+        "Arena"
+      ],
+      "product": {
+        "id": 99,
+        "title": "The Oven Crown Cup promotion Pack vol.12",
+        "category": null
+      },
+      "restrictions": {
+        "banned": false,
+        "limited": false
+      },
+      "flags": {
+        "enabled": true,
+        "hidden": false,
+        "extra": false
+      },
+      "imageUrl": "https://cookierunbraverse.com/data/en_storage/5Y63f92i754K8k69eFAd4Q.webp",
+      "officialUpdatedAt": "2026-09-08T05:16:35.000Z",
+      "sourceUrl": "https://cookierunbraverse.com/data/json/cardList_en.json"
+    },
+    {
+      "sourceId": 55917,
+      "locale": "en",
+      "cardNumber": "P-177@1",
+      "baseCardNumber": "P-177",
+      "variant": "1",
+      "name": "Okchun Cookie",
+      "type": "cookie",
+      "officialType": "COOKIE",
+      "rarity": "P",
+      "grade": "PROMOTION",
+      "level": 2,
+      "hp": 4,
+      "energyType": "GREEN",
+      "color": "GREEN",
+      "skill": {
+        "name": "{sk} Perfect Harmony",
+        "text": "When this Cookie is played from your support area, <discard 1 card.> If there are 7 cards or more in your opponent's support area, place up to 1 of your opponent's rested cards from their support area into their trash."
+      },
+      "attackText": "<{G}{G}{G}> You're my truth {da} 3\r\nThen, return up to 1 card from your support area to your hand.\r\n\r\nCard Name : 玉春糖餅乾\r\n\r\n{sk} 完美和聲\r\n當這個餅乾從自己的支援區被放置到戰鬥區時，<棄1張手牌> 如果對手支援區的牌為7張或更多，則從對手的支援區將最多1張疲勞狀態的牌放置到對手的棄牌區。\r\n<{G}{G}{G}> You're my truth {da} 3\r\n然後，從自己的支援區將最多1張牌移回手牌。",
+      "flipText": null,
+      "keywords": [
+        "Arena"
+      ],
+      "product": {
+        "id": 99,
+        "title": "Shiny Path promotion Pack",
+        "category": null
+      },
+      "restrictions": {
+        "banned": false,
+        "limited": false
+      },
+      "flags": {
+        "enabled": true,
+        "hidden": false,
+        "extra": false
+      },
+      "imageUrl": "https://cookierunbraverse.com/data/en_storage/EDmzinC2FIu7mock_NWuCQ.webp",
+      "officialUpdatedAt": "2026-09-08T05:16:35.000Z",
+      "sourceUrl": "https://cookierunbraverse.com/data/json/cardList_en.json"
+    },
+    {
+      "sourceId": 55911,
+      "locale": "en",
+      "cardNumber": "P-177",
+      "baseCardNumber": "P-177",
+      "variant": null,
+      "name": "Okchun Cookie",
+      "type": "cookie",
+      "officialType": "COOKIE",
+      "rarity": "P",
+      "grade": "PROMOTION",
+      "level": 2,
+      "hp": 4,
+      "energyType": "GREEN",
+      "color": "GREEN",
+      "skill": {
+        "name": "{sk} Perfect Harmony",
+        "text": "When this Cookie is played from your support area, <discard 1 card.> If there are 7 cards or more in your opponent's support area, place up to 1 of your opponent's rested cards from their support area into their trash."
+      },
+      "attackText": "<{G}{G}{G}> You're my truth {da} 3\r\nThen, return up to 1 card from your support area to your hand.\r\n\r\nCard Name : 玉春糖餅乾\r\n\r\n{sk} 完美和聲\r\n當這個餅乾從自己的支援區被放置到戰鬥區時，<棄1張手牌> 如果對手支援區的牌為7張或更多，則從對手的支援區將最多1張疲勞狀態的牌放置到對手的棄牌區。\r\n<{G}{G}{G}> You're my truth {da} 3\r\n然後，從自己的支援區將最多1張牌移回手牌。",
+      "flipText": null,
+      "keywords": [
+        "Arena"
+      ],
+      "product": {
+        "id": 99,
+        "title": "Shiny Path promotion Pack",
+        "category": null
+      },
+      "restrictions": {
+        "banned": false,
+        "limited": false
+      },
+      "flags": {
+        "enabled": true,
+        "hidden": false,
+        "extra": false
+      },
+      "imageUrl": "https://cookierunbraverse.com/data/en_storage/tMhGcwS6Tfzs15nkP0XGZg.webp",
+      "officialUpdatedAt": "2026-09-08T05:16:35.000Z",
+      "sourceUrl": "https://cookierunbraverse.com/data/json/cardList_en.json"
+    }
+  ]
+}

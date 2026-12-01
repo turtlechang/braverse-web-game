@@ -31,6 +31,14 @@ export interface Lv4SearchTelemetry {
   defensiveReserveAdjustment: number
   endgameSurvivalEvaluations: number
   endgameSurvivalAdjustment: number
+  /** Eligible speculative setup actions seen at this search root. */
+  potentialSetupEligibleRootCommands?: number
+  /** Low public-value stage/item root actions without visible follow-up value. */
+  lowOutputCardActionEligibleRootCommands?: number
+  lowOutputCardActionEligibleRootDecision?: boolean
+  /** Late-Break root phase-handoff diagnostic; does not alter scoring. */
+  breakHandoffEligibleRootCommands?: number
+  breakHandoffEligibleRootDecision?: boolean
   plan: Lv4PlanTelemetry
 }
 
@@ -81,6 +89,10 @@ export const createLv4SearchTelemetry = (): Lv4SearchTelemetry => ({
   defensiveReserveAdjustment: 0,
   endgameSurvivalEvaluations: 0,
   endgameSurvivalAdjustment: 0,
+  potentialSetupEligibleRootCommands: 0,
+  lowOutputCardActionEligibleRootCommands: 0,
+  breakHandoffEligibleRootCommands: 0,
+  breakHandoffEligibleRootDecision: false,
   plan: {
     setupSteps: 0,
     payoffSteps: 0,

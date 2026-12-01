@@ -360,14 +360,14 @@ const BS8_EXTRA_PLAY_SPECS: Readonly<Record<string, ExtraDeckPlaySpec>> = {
   'BS9-088': {
     mode: 'awaken',
     requirement: {
-      kind: 'cookie-placed-from-battle-to-deck-this-turn',
+      kind: 'cookie-placed-from-battle-to-deck-bottom-this-turn',
       side: 'self',
     },
     awakenRequirement: {
       targetName: 'Pure Vanilla Cookie',
-      playedFrom: 'break',
+      allowPriorTurnTarget: true,
     },
-    awakenHpBonus: 2,
+    awakenHpBonus: 0,
     onPlayEffects: [{
       kind: 'reveal-top-deck',
       match: { type: 'cookie', energyColor: 'blue', level: 2 },
@@ -376,8 +376,8 @@ const BS8_EXTRA_PLAY_SPECS: Readonly<Record<string, ExtraDeckPlaySpec>> = {
           kind: 'gain-hp',
           amount: 2,
           target: { side: 'self', min: 1, max: 1, sourceOnly: true },
-          thenEffects: [{ kind: 'draw-up-to', max: 2 }],
         },
+        { kind: 'draw-up-to', max: 2 },
       ],
     }],
   },

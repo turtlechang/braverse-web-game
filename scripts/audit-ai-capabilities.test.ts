@@ -55,28 +55,52 @@ describe('AI capability promotion audit', () => {
     )).size)
     expect(report.comboCandidateCount).toBeGreaterThan(0)
     expect(report.conversionFailures).toEqual([])
+    // All three original replace-opponent-on-play cards use the shared model;
+    // dedicated assertions below verify their control role, not just absence.
+    // The three yellow control programs are independently checked against
+    // original cards in yellow-capability-coverage.test.ts.
+    for (const id of ['BS11-047', 'BS11-064', 'BS11-083', 'BS11-031', 'BS8-042', 'BS9-043']) {
+      expect(report.unsupportedCardIds).not.toContain(id)
+    }
     expect(report.unsupportedCardIds).toEqual([
-      'BS11-031',
-      'BS11-047',
       'BS11-054',
-      'BS11-064',
       'BS11-071',
-      'BS11-083',
       'BS11-090',
       'BS12-014',
       'BS12-015',
       'BS12-082',
-      'BS8-042',
       'BS8-084',
-      'BS9-043',
       'BS9-079',
       'BS9-096',
       'BS9-106',
       'BS9-107',
       'BS9-108',
       'BS9-111',
+      'ST9-009',
     ])
     expect(report.status).toBe('conservative')
+  })
+
+  it('exposes the unmodeled non-green hand-to-trash trigger instead of claiming an unconditional draw', () => {
+    const entry = getAllCardPoolEntries().find(card => card.cardNumber === 'ST9-009')
+    if (!entry) throw new Error('Missing original Wave Drop')
+    const conversion = convertOfficialCardToGameCard(entry)
+    if (conversion.status === 'unsupported') throw new Error(conversion.reason)
+    const model = extractCardCapabilities(conversion.gameCard)
+    expect(model.unsupportedEffectKinds).toEqual(['hand-to-trash-trigger'])
+    expect(model.capabilities.some(capability => capability.kind === 'draw')).toBe(false)
+  })
+
+  it.each(['BS11-047', 'BS11-064', 'BS11-083'])('classifies original %s replacement as opponent control', id => {
+    const entry = getAllCardPoolEntries().find(card => card.cardNumber === id)
+    if (!entry) throw new Error(`Missing original ${id}`)
+    const conversion = convertOfficialCardToGameCard(entry)
+    if (conversion.status === 'unsupported') throw new Error(conversion.reason)
+    const model = extractCardCapabilities(conversion.gameCard)
+    expect(model.unsupportedEffectKinds).toEqual([])
+    expect(model.capabilities).toEqual(expect.arrayContaining([
+      expect.objectContaining({ effectKind: 'replace-opponent-on-play', kind: 'control', strategyTags: ['opponent-board'] }),
+    ]))
   })
 
   it.each([{id:'BS8-079',printings:1},{id:'BS8-083',printings:2}])('classifies every original unconditional next-Active printing of $id',({id,printings})=>{

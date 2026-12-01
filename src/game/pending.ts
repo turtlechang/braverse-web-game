@@ -1,4 +1,4 @@
-import type { GameState } from './types'
+import type { GameState, PlayerId } from './types'
 
 /** A revealed FLIP interrupts its current damage point before the next target. */
 export const hasDamageSequenceFlipInterruption = (state: GameState): boolean => {
@@ -15,6 +15,21 @@ export const hasDamageSequenceFlipInterruption = (state: GameState): boolean => 
       pending?.sourceKind === 'flip' &&
       pending.battleContinuation === 'flip-damage' && !ownsSequence,
   )
+}
+
+/** An ability the current damage sequence is waiting for before it can finish. */
+export const getDamageSequenceAbilityController = (state: GameState): PlayerId | null => {
+  const battle = state.pendingBattle
+  const sequence = battle?.effectDamageSequence
+  const pending = state.pendingAbilityEffect
+  if (battle?.stage !== 'damage' || !sequence?.afterCurrentDamageResolved || !pending) return null
+  if (hasDamageSequenceFlipInterruption(state)) return pending.playerId
+
+  if (pending.isFaintEffectContinuation && sequence.remainingTargetInstanceIds.length === 0 &&
+      (sequence.continuation === 'attack-effect' || sequence.continuation === 'finish-battle')) {
+    return pending.playerId
+  }
+  return null
 }
 
 export const hasBlockingPending = (state: GameState): boolean =>

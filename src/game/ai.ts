@@ -3,7 +3,7 @@ import { chooseAiHandToBreakCostIds } from './ai/hand-break-cost-selection'
 import { getBattleCookiePositionCostCandidates } from './battle-position-cost'
 import { getItemActivateDiscardRequirement, playItem } from './card-abilities'
 import { getForcedAttackTargetId } from './battle'
-import { applyGameCommand } from './commands'
+import { applyGameCommand, type PlayerActionCommand } from './commands'
 import { getActingPlayerId } from './controller'
 import {
   createSeededRandom,
@@ -19,7 +19,6 @@ import {
   getEffectSelectionLimits,
   getEffectTargetCandidates,
   getEffectTargetCandidatesForEffect,
-  getSupportEffectCandidates,
   getTargetPlayerId,
   getTrashCookieCandidates,
   getTrashToBreakCandidates,
@@ -82,6 +81,7 @@ import {
   synchronizeKnowledgeWithPlayerView,
 } from './ai/strategy/knowledge-state'
 import type { KnowledgeState } from './ai/strategy/knowledge-state'
+import { expireInspectedTopKnowledge, rememberInspectedTop } from './ai/strategy/inspected-top-knowledge'
 import {
   advanceAiStrategyMemory,
   createAiStrategyMemory,
@@ -92,8 +92,8 @@ import {
   type PendingSelectionStrategy,
   type PendingSelectionKind,
 } from './ai/strategy/pending-selection'
-import { handleAiRandomTurnState } from './ai/random-turn-handler'
-import { handleAiEvaluatedTurnState, handleAiTwoPlyTurnState } from './ai/evaluated-turn-handler'
+import { commandActionTypes, describeCommand, handleAiRandomTurnState } from './ai/random-turn-handler'
+import { handleAiEvaluatedTurnState, handleAiTwoPlyTurnState, scoreAppliedSearchCommand } from './ai/evaluated-turn-handler'
 import {
   handleAiTurnState,
   chooseAiStageCostIds,
@@ -108,6 +108,8 @@ import {
   scoreAttackTarget,
 } from './ai/bs2MatchupProfiles'
 import { isRuleEnabled } from './ai/rule-profiles'
+import { chooseBraversePpoCommand, validateBraversePpoModel } from './ai/strategy/ppo-braverse'
+import { chooseBraverseSearchCommand } from './ai/strategy/braverse-search'
 import {
   DEFAULT_LV5_TOURNAMENT_EXPERIENCE_PROFILE,
 } from './ai/strategy/tournament-experience'
@@ -218,19 +220,11 @@ const chooseEffectTargets = (
     effect.kind === 'support-to-trash' ||
     effect.kind === 'support-to-hand'
   ) {
-    const candidates = getSupportEffectCandidates(state, context)
-    // support-to-hand may have maxLevel filter; apply it during selection
-    const filtered =
-      effect.kind === 'support-to-hand' && effect.maxLevel !== undefined
-        ? candidates.filter(
-            (support) =>
-              support.card.type !== 'cookie' ||
-              support.card.level <= effect.maxLevel!,
-          )
-        : candidates
-    return filtered
+    // Candidate ownership, rested state, color and type come from the same
+    // rules selector used by command validation, including opponent support.
+    return getEffectSelectionCandidates(state, context, effect)
       .slice(0, effect.amount)
-      .map((support) => support.card.instanceId)
+      .map((card) => card.instanceId)
   }
 
   if (effect.kind === 'trash-to-battle') {
@@ -989,6 +983,9 @@ const isItemEffectTargetCountSufficient = (
   effect: CardEffect,
   targetIds: string[],
 ): boolean => {
+  if (effect.kind === 'break-to-hand-by-level-sum' && effect.cardCount !== undefined) {
+    return targetIds.length === effect.cardCount
+  }
   if (
     effect.kind === 'hand-to-break' ||
     effect.kind === 'break-to-hand' ||
@@ -1166,13 +1163,22 @@ const resolveAiSkill = (
     return null
   }
 
-  const discardHandCandidates = skill.cost.discardAllHand
+  const pendingAbility = state.pendingAbilityEffect
+  const lockedRevealedIds = trigger === 'on-play' && pendingAbility?.playerId === playerId &&
+    pendingAbility.sourceInstanceId === state.costRecord?.revealedHandSourceInstanceId &&
+    pendingAbility.effects.slice(pendingAbility.effectIndex).some(effect =>
+      effect.kind === 'hand-to-break' && effect.revealedCardOnly)
+    ? new Set(state.costRecord?.revealedHandCardInstanceIds ?? [])
+    : new Set<string>()
+  const rawDiscardHandCandidates = skill.cost.discardAllHand
     ? getDiscardAllHandCostCandidates(
         skill.cost,
         player.hand,
         source.card.instanceId,
       )
     : getDiscardHandCostCandidates(skill.cost, player.hand, source.card.instanceId)
+  if (skill.cost.discardAllHand && rawDiscardHandCandidates.some(card => lockedRevealedIds.has(card.instanceId))) return null
+  const discardHandCandidates = rawDiscardHandCandidates.filter(card => !lockedRevealedIds.has(card.instanceId))
   const discardHandCost = skill.cost.discardHand ?? 0
   const discardHandIds = skill.cost.discardAllHand
     ? discardHandCandidates.map((card) => card.instanceId)
@@ -1519,6 +1525,9 @@ const isSkillEffectTargetCountSufficient = (
   effect: CardEffect,
   targetIds: string[],
 ): boolean => {
+  if (effect.kind === 'break-to-hand-by-level-sum' && effect.cardCount !== undefined) {
+    return targetIds.length === effect.cardCount
+  }
   if (
     effect.kind === 'hand-to-break' ||
     effect.kind === 'break-to-hand' ||
@@ -1895,6 +1904,220 @@ const pendingSelectionForState = (
   return null
 }
 
+const baselineRootCommand = (
+  state: GameState,
+  baselineDecision: AiDecision,
+  playerId: PlayerId,
+): PlayerActionCommand | undefined => {
+  const previousLogLength = state.commandLog?.length ?? 0
+  const entries = baselineDecision.state.commandLog?.slice(previousLogLength) ?? []
+  if (entries.length !== 1) return undefined
+  const payload = entries[0]?.payload
+  if (!payload || payload.playerId !== playerId || typeof payload.kind !== 'string') return undefined
+  if (payload.kind === 'declare-attack') {
+    if (
+      typeof payload.attackerInstanceId !== 'string' ||
+      typeof payload.targetInstanceId !== 'string' ||
+      !Array.isArray(payload.supportPaymentIds) ||
+      !payload.supportPaymentIds.every((id): id is string => typeof id === 'string')
+    ) return undefined
+    return {
+      kind: 'attack',
+      playerId,
+      attackerInstanceId: payload.attackerInstanceId,
+      targetInstanceId: payload.targetInstanceId,
+      supportPaymentIds: payload.supportPaymentIds,
+    }
+  }
+  return payload as unknown as PlayerActionCommand
+}
+
+const PPO_REFINABLE_COMMAND_KINDS = new Set<PlayerActionCommand['kind']>([
+  'place-support',
+  'deploy-cookie',
+  'play-extra-deck-cookie',
+])
+
+/** PPO refines same-kind support/deployment choices after Lv.5 picks the family. */
+const handleAiPpoRefinementStep = (
+  state: GameState,
+  playerId: PlayerId,
+  options: AiStepOptions,
+  baselineDecision: AiDecision,
+): AiDecision | null => {
+  const model = options.ppoModel
+  if (!model || state.status !== 'playing' || state.activePlayerId !== playerId ||
+      (state.phase !== 'support' && state.phase !== 'main')) {
+    return null
+  }
+  if (options.ppoPreserveOpeningSupport && state.phase === 'support' && state.turnNumber <= 2) {
+    return null
+  }
+  const baselineCommand = baselineRootCommand(state, baselineDecision, playerId)
+  if (!baselineCommand || !PPO_REFINABLE_COMMAND_KINDS.has(baselineCommand.kind) ||
+      (state.phase === 'support' && baselineCommand.kind !== 'place-support') ||
+      (state.phase === 'main' && baselineCommand.kind === 'place-support')) {
+    return null
+  }
+  const legalCommands = getLegalTurnCommands(state, playerId)
+  const candidateCommands = legalCommands.filter((command) =>
+    command.kind === baselineCommand.kind,
+  )
+  const baselineKey = JSON.stringify(baselineCommand)
+  const preferredCommand = candidateCommands.find(command => JSON.stringify(command) === baselineKey)
+  if (!preferredCommand) return null
+  try {
+    validateBraversePpoModel(model)
+    const selection = chooseBraversePpoCommand(
+      state,
+      playerId,
+      candidateCommands,
+      model,
+      options.seed ?? 1,
+      options.recordPpoTrace ?? false,
+      {
+        preferredCommand,
+        minimumAlternativeProbabilityRatio: 1.1,
+      },
+    )
+    if (!selection) return null
+    if (selection.command === preferredCommand) {
+      if (!options.recordPpoTrace) return baselineDecision
+      return {
+        ...baselineDecision,
+        reason: { level: 5, ...baselineDecision.reason, ppoTrace: selection.transition },
+      }
+    }
+    const nextState = applyGameCommand(state, selection.command, { shuffleSeed: aiTurnStrategy.shuffleSeed })
+    if (nextState === state) return null
+    return {
+      state: nextState,
+      action: commandActionTypes[selection.command.kind],
+      description: describeCommand(state, playerId, selection.command),
+      reason: {
+        ...scoreAppliedSearchCommand(state, nextState, selection.command, aiTurnStrategy),
+        ...(options.recordPpoTrace ? { ppoTrace: selection.transition } : {}),
+      },
+    }
+  } catch {
+    // An incompatible or malformed candidate checkpoint leaves Lv.5 in control.
+    return null
+  }
+}
+
+const handleAiAdvancedSearchStep = (
+  state: GameState,
+  playerId: PlayerId,
+  options: AiStepOptions,
+  preferredRootCommand?: PlayerActionCommand,
+  preferredRootCommandKind?: string,
+): { decision: AiDecision | null; trace: NonNullable<AiDecision['reason']>['advancedSearchTrace'] } | null => {
+  const searchOptions = options.advancedSearch
+  if (!searchOptions) return null
+  const selection = chooseBraverseSearchCommand(state, playerId, {
+    algorithm: searchOptions.algorithm,
+    seed: options.seed ?? 1,
+    iterations: searchOptions.iterations ?? 48,
+    maxPlies: searchOptions.maxPlies ?? 16,
+    timeBudgetMs: searchOptions.timeBudgetMs ?? 24,
+    maxNodesPerTraversal: searchOptions.maxNodesPerTraversal ?? 512,
+    restrictRootCommandKind: searchOptions.restrictRootCommandKind,
+    pairedRootConfirmation: searchOptions.pairedRootConfirmation,
+    openingAttackReadiness: searchOptions.openingAttackReadiness,
+    usePublicOpponentPrior: searchOptions.usePublicOpponentPrior,
+    knowledgeState: aiTurnStrategy.knowledgeState,
+    preferredRootCommand,
+    preferredRootCommandKind,
+    regretStore: options.mccfrRegretStore,
+    now: options.searchNow,
+  })
+  if (selection.trace.reason === 'baseline-feature-selected' && selection.command) {
+    return { decision: null, trace: selection.trace }
+  }
+  if (!selection.command) return { decision: null, trace: selection.trace }
+  try {
+    // Search ranks `attack` from the AI legal-action mask, but the selected
+    // move must enter the same trap / blocker response window as Lv.5.
+    const commandToApply: PlayerActionCommand = selection.command.kind === 'attack'
+      ? { ...selection.command, kind: 'declare-attack' }
+      : selection.command
+    const nextState = applyGameCommand(state, commandToApply, { shuffleSeed: aiTurnStrategy.shuffleSeed })
+    if (nextState === state) {
+      return {
+        decision: null,
+        trace: { ...selection.trace, selected: false, reason: 'illegal-action' },
+      }
+    }
+    return {
+      decision: {
+        state: nextState,
+        action: commandActionTypes[selection.command.kind],
+        description: describeCommand(state, playerId, selection.command),
+        reason: {
+          ...scoreAppliedSearchCommand(state, nextState, selection.command, aiTurnStrategy),
+          advancedSearchTrace: selection.trace,
+        },
+      },
+      trace: selection.trace,
+    }
+  } catch {
+    return {
+      decision: null,
+      trace: { ...selection.trace, selected: false, reason: 'illegal-action' },
+    }
+  }
+}
+
+const DEFAULT_LV5_MCTS_MINIMAX_OPTIONS: NonNullable<AiStepOptions['advancedSearch']> = {
+  algorithm: 'ismcts',
+  iterations: 48,
+  maxPlies: 16,
+  timeBudgetMs: 24,
+  maxNodesPerTraversal: 512,
+  restrictRootCommandKind: true,
+  pairedRootConfirmation: true,
+  openingAttackReadiness: true,
+}
+
+const SEARCHABLE_LV5_ACTIONS = new Set([
+  'advance-phase',
+  'place-support',
+  'deploy-cookie',
+  'play-stage',
+  'attack',
+])
+
+const advancedSearchSkipTrace = (algorithm: NonNullable<AiStepOptions['advancedSearch']>['algorithm']) => ({
+  algorithm,
+  selected: false,
+  reason: 'baseline-feature-selected' as const,
+  completedIterations: 0,
+  informationSetCount: 0,
+  stoppedByTimeBudget: false,
+  elapsedMs: 0,
+})
+
+const chooseLv5TurnDecision = (state: GameState, playerId: PlayerId, options: AiStepOptions): AiDecision => {
+  const baseline = handleAiTwoPlyTurnState(state, playerId, aiTurnStrategy)
+  const activeAdvancedSearch = options.advancedSearch === undefined ? DEFAULT_LV5_MCTS_MINIMAX_OPTIONS : options.advancedSearch
+  const result = activeAdvancedSearch && SEARCHABLE_LV5_ACTIONS.has(baseline.action) &&
+    (activeAdvancedSearch.rootActions?.includes(baseline.action) ?? true)
+    ? handleAiAdvancedSearchStep(state, playerId, { ...options, advancedSearch: activeAdvancedSearch },
+      baselineRootCommand(state, baseline, playerId), baseline.reason?.chosenCommandKind)
+    : null
+  const decision: AiDecision = result?.decision ?? (activeAdvancedSearch ? {
+    ...baseline,
+    reason: {
+      ...baseline.reason,
+      level: 5,
+      advancedSearchTrace: result?.trace ?? advancedSearchSkipTrace(activeAdvancedSearch.algorithm),
+    },
+  } : baseline)
+  return options.ppoModel
+    ? handleAiPpoRefinementStep(state, playerId, options, decision) ?? decision
+    : decision
+}
+
 export const takeAiStep = (
   state: GameState,
   playerId: PlayerId = 'player-two',
@@ -1919,15 +2142,19 @@ export const takeAiStep = (
         ? null
         : options.experienceProfile ?? DEFAULT_LV5_TOURNAMENT_EXPERIENCE_PROFILE
       : null
+    aiTurnStrategy.attackTempoPenalty = level === 5
+      ? options.attackTempoPenalty
+      : undefined
+    aiTurnStrategy.nextTurnBreakThreat = level === 5 ? options.nextTurnBreakThreat : undefined
     // 外部只能提供以 PlayerView／合法事件建立的 KnowledgeState；同局可
     // 明確傳回上一個 memory，不同對局則由 caller 重置，避免全域串局。
-    aiTurnStrategy.knowledgeState = options.memory?.observerId === playerId
-      ? options.memory.knowledgeState
-      : options.knowledgeState
-    aiTurnStrategy.searchNow = options.searchNow
-    aiTurnStrategy.strategyMemory = options.memory?.observerId === playerId
-      ? options.memory
+    const providedMemory = options.memory?.observerId === playerId
+      ? { ...options.memory, knowledgeState: expireInspectedTopKnowledge(options.memory.knowledgeState, state) }
       : undefined
+    aiTurnStrategy.knowledgeState = providedMemory?.knowledgeState ??
+      (options.knowledgeState?.observerId === playerId ? expireInspectedTopKnowledge(options.knowledgeState, state) : options.knowledgeState)
+    aiTurnStrategy.searchNow = options.searchNow
+    aiTurnStrategy.strategyMemory = providedMemory
 
     const turnHandler =
       level === 1
@@ -1946,7 +2173,9 @@ export const takeAiStep = (
           : level === 4 || level === 5
             ? (current: GameState, currentPlayerId: PlayerId) => {
                 aiTurnStrategy.currentLevel = level
-                return handleAiTwoPlyTurnState(current, currentPlayerId, aiTurnStrategy)
+                return level === 5
+                  ? chooseLv5TurnDecision(current, currentPlayerId, options)
+                  : handleAiTwoPlyTurnState(current, currentPlayerId, aiTurnStrategy)
               }
             : (current: GameState, currentPlayerId: PlayerId) => {
                 aiTurnStrategy.currentLevel = level
@@ -1982,15 +2211,15 @@ export const takeAiStep = (
       },
     }
     const attachStrategyMemory = (nextDecision: AiDecision): AiDecision => {
-      const initialMemory = options.memory?.observerId === playerId
-        ? options.memory
+      const initialMemory = providedMemory
+        ? providedMemory
         : createAiStrategyMemory(
             playerId,
             aiTurnStrategy.knowledgeState?.observerId === playerId
               ? aiTurnStrategy.knowledgeState
               : createKnowledgeStateFromPlayerView(createPlayerView(state, playerId)),
           )
-      const strategyMemory = advanceAiStrategyMemory(
+      const advancedMemory = advanceAiStrategyMemory(
         initialMemory,
         createPlayerView(nextDecision.state, playerId),
         {
@@ -2000,6 +2229,9 @@ export const takeAiStep = (
           tacticalPlan: nextDecision.reason?.tacticalPlan,
         },
       )
+      const strategyMemory = { ...advancedMemory, knowledgeState: rememberInspectedTop(
+        expireInspectedTopKnowledge(advancedMemory.knowledgeState, nextDecision.state), state, nextDecision.state, playerId,
+      ) }
       return {
         ...nextDecision,
         reason: {
@@ -2087,6 +2319,8 @@ export const simulateAiMatch = (
       memory: strategyMemories[controller],
       experienceProfile,
       searchNow: options.searchNow,
+      attackTempoPenalty: options.attackTempoPenaltyByPlayer?.[controller],
+      nextTurnBreakThreat: options.nextTurnBreakThreatByPlayer?.[controller],
     })
     if (decision.reason?.strategyMemory) {
       strategyMemories[controller] = decision.reason.strategyMemory

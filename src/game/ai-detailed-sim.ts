@@ -25,11 +25,28 @@ import type {
   BehaviorMetrics,
   PlayerBehaviorMetrics,
   AiDecision,
+  AiFailureContext,
+  PublicLegalAttackSkipDiagnostic,
   SimulateAiMatchOptions,
 } from './ai/types'
 import type { GameState, PendingBattle, PlayerId } from './types'
 import type { AiStrategyMemory } from './ai/strategy/session'
-import type { AiDecisionProfile } from './ai/strategy/tournament-experience'
+import type {
+  AiDecisionProfile,
+  AiOrdinaryRootCommandScore,
+  AiOrdinaryRootScoreAggregate,
+  AiOrdinaryRootScoreProfile,
+  AiRootCandidateScore,
+  AiRootCandidateScoreAggregate,
+  AiRootCandidateScoreProfile,
+} from './ai/strategy/tournament-experience'
+import type { MaskedPpoTransition } from './ai/strategy/ppo'
+import type { BraverseSearchTrace } from './ai/strategy/braverse-search'
+import { createMccfrRegretStore, type MccfrRegretStore } from './ai/strategy/mccfr'
+import {
+  braversePpoShapingReward,
+  evaluateBraversePpoPotential,
+} from './ai/strategy/ppo-braverse'
 
 const countBreakLevel = (state: GameState, playerId: PlayerId): number =>
   state.players[playerId].breakArea.reduce((sum, c) => sum + c.level, 0)
@@ -39,6 +56,20 @@ const countBattleAreaHp = (state: GameState, playerId: PlayerId): number =>
     (sum, cookie) => sum + cookie.hpCards.length,
     0,
   )
+
+const PUBLIC_SKIP_REASON_IDS: ReadonlySet<string> = new Set([
+  'attack-tempo',
+  'defensive-reserve',
+  'endgame-survival',
+  'opponent-response-minimax',
+  'tactical-payoff',
+  'tactical-setup',
+  'deployment-tempo',
+  'attack-allocation',
+  'support-cost-followup',
+  'on-play-followup',
+  'tournament-experience',
+])
 
 /** 只以目前公開宣告傷害／HP 找出可立即擊倒的合法 attack command。 */
 const publicLethalAttackCommands = (
@@ -98,10 +129,100 @@ const createPlayerBehaviorAccumulator = (): PlayerBehaviorAccumulator => ({
   pendingStrategyTelemetry: [],
 })
 
+const createRootCandidateScoreAggregate = (): AiRootCandidateScoreAggregate => ({
+  exposure: 0,
+  actionKinds: {},
+  relativeScoreTotal: 0,
+  publicEvaluationDeltaTotal: 0,
+  contributionCounts: {},
+  contributionAmounts: {},
+})
+
+const createOrdinaryRootScoreAggregate = (): AiOrdinaryRootScoreAggregate => ({
+  exposure: 0,
+  actionKinds: {},
+  relativeScoreTotal: 0,
+  publicViewScoreDeltaTotal: 0,
+  contributionCounts: {},
+  contributionAmounts: {},
+  selectedCount: 0,
+})
+
+const createOrdinaryRootScoreProfile = (): AiOrdinaryRootScoreProfile => ({
+  decisionCount: 0,
+  evaluatedRootCommandCount: 0,
+  completeRootEnumerationCount: 0,
+  incompleteRootEnumerationCount: 0,
+  selectedCommandCount: 0,
+  selectedCommandInTop8Count: 0,
+  selectedCommandOutsideTop8Count: 0,
+  selectedRankCounts: {},
+  selectedVsTopScoreMarginCount: 0,
+  selectedVsTopScoreMarginTotal: 0,
+  topCommands: createOrdinaryRootScoreAggregate(),
+  selectedInTop8: createOrdinaryRootScoreAggregate(),
+  selectedOutsideTop8: createOrdinaryRootScoreAggregate(),
+})
+
+const createRootCandidateScoreProfile = (): AiRootCandidateScoreProfile => ({
+  decisionCount: 0,
+  candidateCount: 0,
+  relativeScoreMarginCount: 0,
+  relativeScoreMarginTotal: 0,
+  selected: createRootCandidateScoreAggregate(),
+  runnerUp: createRootCandidateScoreAggregate(),
+})
+
+const addRootCandidateScore = (
+  aggregate: AiRootCandidateScoreAggregate,
+  candidate: AiRootCandidateScore,
+): void => {
+  aggregate.exposure += 1
+  aggregate.actionKinds[candidate.actionKind] = (aggregate.actionKinds[candidate.actionKind] ?? 0) + 1
+  aggregate.relativeScoreTotal += candidate.relativeScore
+  aggregate.publicEvaluationDeltaTotal += candidate.publicEvaluationDelta
+  for (const contribution of candidate.contributions) {
+    aggregate.contributionCounts[contribution.id] =
+      (aggregate.contributionCounts[contribution.id] ?? 0) + 1
+    aggregate.contributionAmounts[contribution.id] =
+      (aggregate.contributionAmounts[contribution.id] ?? 0) + contribution.amount
+  }
+}
+
+const addOrdinaryRootScore = (
+  aggregate: AiOrdinaryRootScoreAggregate,
+  candidate: AiOrdinaryRootCommandScore,
+): void => {
+  aggregate.exposure += 1
+  aggregate.actionKinds[candidate.actionKind] = (aggregate.actionKinds[candidate.actionKind] ?? 0) + 1
+  aggregate.relativeScoreTotal += candidate.relativeScore
+  aggregate.publicViewScoreDeltaTotal += candidate.publicViewScoreDelta
+  aggregate.selectedCount += Number(candidate.selected)
+  for (const contribution of candidate.contributions) {
+    aggregate.contributionCounts[contribution.id] =
+      (aggregate.contributionCounts[contribution.id] ?? 0) + 1
+    aggregate.contributionAmounts[contribution.id] =
+      (aggregate.contributionAmounts[contribution.id] ?? 0) + contribution.amount
+  }
+}
+
 const createDecisionProfile = (): AiDecisionProfile => ({
   totalDecisions: 0,
   byAction: {},
   byCardAction: {},
+  level5MainDecisionCount: 0,
+  potentialSetupSelectedCount: 0,
+  potentialSetupEligibleRootCommandCount: 0,
+  lowOutputCardActionEligibleRootCommandCount: 0,
+  lowOutputCardActionEligibleRootDecisionCount: 0,
+  lowOutputCardActionSelectedCount: 0,
+  handPressureEligibleRootCandidateCount: 0,
+  handPressureSelectedCount: 0,
+  breakHandoffEligibleRootCommandCount: 0,
+  breakHandoffEligibleRootDecisionCount: 0,
+  breakHandoffSelectedCount: 0,
+  rootCandidateScore: createRootCandidateScoreProfile(),
+  ordinaryRootScore: createOrdinaryRootScoreProfile(),
 })
 
 const sourceCardIdFromDecision = (
@@ -151,6 +272,105 @@ const recordDecisionProfile = (
   const action = decision.reason?.chosenCommandKind ?? decision.action
   profile.totalDecisions += 1
   profile.byAction[action] = (profile.byAction[action] ?? 0) + 1
+  if (decision.reason?.level === 5 && state.phase === 'main') {
+    profile.level5MainDecisionCount = (profile.level5MainDecisionCount ?? 0) + 1
+    const exposure = decision.reason.potentialSetupExposure
+    if (exposure) {
+      profile.potentialSetupEligibleRootCommandCount =
+        (profile.potentialSetupEligibleRootCommandCount ?? 0) + exposure.eligible
+      profile.potentialSetupSelectedCount =
+        (profile.potentialSetupSelectedCount ?? 0) + Number(exposure.selected)
+    }
+    const lowOutputExposure = decision.reason.lowOutputCardActionExposure
+    if (lowOutputExposure) {
+      profile.lowOutputCardActionEligibleRootCommandCount =
+        (profile.lowOutputCardActionEligibleRootCommandCount ?? 0) + lowOutputExposure.eligibleCommands
+      profile.lowOutputCardActionEligibleRootDecisionCount =
+        (profile.lowOutputCardActionEligibleRootDecisionCount ?? 0) + Number(lowOutputExposure.eligibleRootDecision)
+      profile.lowOutputCardActionSelectedCount =
+        (profile.lowOutputCardActionSelectedCount ?? 0) + Number(lowOutputExposure.selected)
+    }
+    const handPressureExposure = decision.reason.handPressureExposure
+    if (handPressureExposure) {
+      profile.handPressureEligibleRootCandidateCount =
+        (profile.handPressureEligibleRootCandidateCount ?? 0) +
+        handPressureExposure.eligibleRootCandidateCount
+      profile.handPressureSelectedCount =
+        (profile.handPressureSelectedCount ?? 0) + Number(handPressureExposure.selected)
+    }
+    const breakHandoffExposure = decision.reason.breakHandoffExposure
+    if (breakHandoffExposure) {
+      profile.breakHandoffEligibleRootCommandCount =
+        (profile.breakHandoffEligibleRootCommandCount ?? 0) + breakHandoffExposure.eligibleCommands
+      profile.breakHandoffEligibleRootDecisionCount =
+        (profile.breakHandoffEligibleRootDecisionCount ?? 0) + Number(breakHandoffExposure.eligibleRootDecision)
+      profile.breakHandoffSelectedCount =
+        (profile.breakHandoffSelectedCount ?? 0) + Number(breakHandoffExposure.selected)
+    }
+    const rootCandidateScoreExposure = decision.reason.rootCandidateScoreExposure
+    if (rootCandidateScoreExposure) {
+      const rootCandidateScore = profile.rootCandidateScore ?? createRootCandidateScoreProfile()
+      rootCandidateScore.decisionCount += 1
+      rootCandidateScore.candidateCount += rootCandidateScoreExposure.candidateCount
+      if (rootCandidateScoreExposure.relativeScoreMargin !== undefined) {
+        rootCandidateScore.relativeScoreMarginCount += 1
+        rootCandidateScore.relativeScoreMarginTotal += rootCandidateScoreExposure.relativeScoreMargin
+      }
+      addRootCandidateScore(rootCandidateScore.selected, rootCandidateScoreExposure.selected)
+      if (rootCandidateScoreExposure.runnerUp) {
+        addRootCandidateScore(rootCandidateScore.runnerUp, rootCandidateScoreExposure.runnerUp)
+      }
+      profile.rootCandidateScore = rootCandidateScore
+    }
+    const ordinaryRootScoreExposure = decision.reason.ordinaryRootScoreExposure
+    if (ordinaryRootScoreExposure) {
+      const ordinaryRootScore = profile.ordinaryRootScore ?? createOrdinaryRootScoreProfile()
+      ordinaryRootScore.decisionCount += 1
+      ordinaryRootScore.evaluatedRootCommandCount +=
+        ordinaryRootScoreExposure.evaluatedRootCommandCount
+      if (ordinaryRootScoreExposure.rootCommandEnumerationComplete) {
+        ordinaryRootScore.completeRootEnumerationCount += 1
+      } else {
+        ordinaryRootScore.incompleteRootEnumerationCount += 1
+      }
+      const topCommand = ordinaryRootScoreExposure.topCommands[0]
+      const selectedTopCommand = ordinaryRootScoreExposure.topCommands.find((candidate) => candidate.selected)
+      const selectedCommand = selectedTopCommand ?? ordinaryRootScoreExposure.selectedCommand
+      if (selectedTopCommand || ordinaryRootScoreExposure.selectedCommand) {
+        ordinaryRootScore.selectedCommandCount += 1
+        if (selectedTopCommand) {
+          ordinaryRootScore.selectedCommandInTop8Count += 1
+          addOrdinaryRootScore(ordinaryRootScore.selectedInTop8, selectedTopCommand)
+          const selectedRank = ordinaryRootScoreExposure.selectedRank ??
+            ordinaryRootScoreExposure.topCommands.indexOf(selectedTopCommand) + 1
+          const rankKey = String(selectedRank)
+          ordinaryRootScore.selectedRankCounts[rankKey] =
+            (ordinaryRootScore.selectedRankCounts[rankKey] ?? 0) + 1
+        } else {
+          ordinaryRootScore.selectedCommandOutsideTop8Count += 1
+        }
+      }
+      if (ordinaryRootScoreExposure.selectedVsTopScoreMargin !== undefined) {
+        ordinaryRootScore.selectedVsTopScoreMarginCount += 1
+        ordinaryRootScore.selectedVsTopScoreMarginTotal +=
+          ordinaryRootScoreExposure.selectedVsTopScoreMargin
+      } else if (topCommand && selectedCommand) {
+        ordinaryRootScore.selectedVsTopScoreMarginCount += 1
+        ordinaryRootScore.selectedVsTopScoreMarginTotal +=
+          selectedCommand.relativeScore - topCommand.relativeScore
+      }
+      for (const candidate of ordinaryRootScoreExposure.topCommands) {
+        addOrdinaryRootScore(ordinaryRootScore.topCommands, candidate)
+      }
+      if (ordinaryRootScoreExposure.selectedCommand) {
+        addOrdinaryRootScore(
+          ordinaryRootScore.selectedOutsideTop8,
+          ordinaryRootScoreExposure.selectedCommand,
+        )
+      }
+      profile.ordinaryRootScore = ordinaryRootScore
+    }
+  }
   const cardId = sourceCardIdFromDecision(state, nextState, playerId, decision)
   if (!cardId) return
   const cardActions = profile.byCardAction[cardId] ?? {}
@@ -438,6 +658,8 @@ export const simulateAiMatchDetailed = (
     replacements: 0,
   }
   let error: string | null = null
+  let failureContext: AiFailureContext | undefined
+  let lastDecisionContext: AiFailureContext | undefined
   const replacementEvents: ReplacementEvent[] = []
   const attackEvents: AttackEvent[] = []
 
@@ -466,11 +688,28 @@ export const simulateAiMatchDetailed = (
   let emptyBattleForecastCount = 0
   const lv4SearchTelemetry: Lv4SearchTelemetry[] = []
   const pendingStrategyTelemetry: PendingStrategyTelemetry[] = []
+  const legalAttackSkipDiagnosticsByPlayer: Record<PlayerId, PublicLegalAttackSkipDiagnostic[]> = {
+    'player-one': [],
+    'player-two': [],
+  }
   const playerBehavior: Record<PlayerId, PlayerBehaviorAccumulator> = {
     'player-one': createPlayerBehaviorAccumulator(),
     'player-two': createPlayerBehaviorAccumulator(),
   }
+  const ppoTransitionsByPlayer: Record<PlayerId, MaskedPpoTransition[]> = {
+    'player-one': [],
+    'player-two': [],
+  }
+  const ppoLastDecisionPotential: Record<PlayerId, number | null> = {
+    'player-one': null,
+    'player-two': null,
+  }
+  const advancedSearchTracesByPlayer: Record<PlayerId, BraverseSearchTrace[]> = {
+    'player-one': [],
+    'player-two': [],
+  }
   const strategyMemories: Partial<Record<PlayerId, AiStrategyMemory>> = {}
+  const mccfrRegretStores: Partial<Record<PlayerId, MccfrRegretStore<PlayerId>>> = {}
   const decisionProfileByPlayer: Record<PlayerId, AiDecisionProfile> = {
     'player-one': createDecisionProfile(),
     'player-two': createDecisionProfile(),
@@ -495,13 +734,52 @@ export const simulateAiMatchDetailed = (
     const experienceProfile = playerExperienceProfile === undefined
       ? options.experienceProfile
       : playerExperienceProfile
+    const advancedSearch = options.advancedSearchByPlayer?.[controller]
+    const mccfrRegretStore = advancedSearch?.algorithm === 'mccfr' &&
+      advancedSearch.mccfrMemory === 'match'
+      ? (mccfrRegretStores[controller] ??= createMccfrRegretStore<PlayerId>())
+      : undefined
     const decision = takeAiStep(state, controller, {
       level: options.levels?.[controller] ?? 2,
       seed: options.seed,
       memory: strategyMemories[controller],
       experienceProfile,
       searchNow: options.searchNow,
+      ppoModel: options.ppoModelByPlayer?.[controller],
+      ppoPreserveOpeningSupport: options.ppoPreserveOpeningSupport,
+      recordPpoTrace: options.recordPpoTrace,
+      advancedSearch,
+      mccfrRegretStore,
+      attackTempoPenalty: options.attackTempoPenaltyByPlayer?.[controller],
+      nextTurnBreakThreat: options.nextTurnBreakThreatByPlayer?.[controller],
     })
+    const decisionContext: AiFailureContext = {
+      playerId: controller,
+      turnNumber: state.turnNumber,
+      phase: state.phase,
+      action: decision.action,
+    }
+    if (decision.reason?.advancedSearchTrace) {
+      advancedSearchTracesByPlayer[controller].push(decision.reason.advancedSearchTrace)
+    }
+    if (decision.reason?.ppoTrace) {
+      const transitions = ppoTransitionsByPlayer[controller]
+      const currentPotential = evaluateBraversePpoPotential(createPlayerView(prevState, controller))
+      const previousTransitionIndex = transitions.length - 1
+      const previousPotential = ppoLastDecisionPotential[controller]
+      if (previousTransitionIndex >= 0 && previousPotential !== null) {
+        const previousTransition = transitions[previousTransitionIndex]!
+        transitions[previousTransitionIndex] = {
+          ...previousTransition,
+          reward: previousTransition.reward + braversePpoShapingReward(previousPotential, currentPotential),
+        }
+      }
+      ppoLastDecisionPotential[controller] = currentPotential
+      transitions.push({
+        ...decision.reason.ppoTrace,
+        reward: 0,
+      })
+    }
     recordDecisionProfile(
       decisionProfileByPlayer,
       prevState,
@@ -539,6 +817,53 @@ export const simulateAiMatchDetailed = (
     if (legalAttacks.length > 0 && decision.action === 'advance-phase') {
       legalAttackSkippedCount += 1
       playerBehavior[controller].legalAttackSkippedCount += 1
+      if (options.recordPublicDecisionDiagnostics) {
+        const reason = decision.reason
+        const advancedSearch = reason?.advancedSearchTrace
+        const standardSearch = reason?.lv4Search
+        const selectionPath = advancedSearch
+          ? 'advanced-search'
+          : standardSearch?.fallbackUsed
+            ? 'standard-fallback'
+            : standardSearch
+              ? 'standard-search'
+              : 'baseline'
+        legalAttackSkipDiagnosticsByPlayer[controller].push({
+          playerId: controller,
+          turnNumber: state.turnNumber,
+          phase: state.phase,
+          decisionLevel: reason?.level ?? options.levels?.[controller] ?? 2,
+          legalAttackCount: legalAttacks.length,
+          publicLethalCount: publicLethals.length,
+          maxPublicDamage: Math.max(
+            0,
+            ...legalAttacks.map((command) =>
+              getAttackDamageAgainst(state, command.attackerInstanceId, command.targetInstanceId),
+            ),
+          ),
+          selectionPath,
+          reasonContributions: (reason?.actionScore?.contributions ?? [])
+            .filter((contribution) => PUBLIC_SKIP_REASON_IDS.has(contribution.id))
+            .map(({ id, amount }) => ({ id, amount })),
+          ...(advancedSearch ? {
+            advancedSearch: {
+              algorithm: advancedSearch.algorithm,
+              selected: advancedSearch.selected,
+              reason: advancedSearch.reason,
+              completedIterations: advancedSearch.completedIterations,
+              stoppedByTimeBudget: advancedSearch.stoppedByTimeBudget,
+            },
+          } : {}),
+          ...(standardSearch ? {
+            standardSearch: {
+              stopReason: standardSearch.stopReason,
+              fallbackUsed: standardSearch.fallbackUsed,
+              nodesGenerated: standardSearch.nodesGenerated,
+              elapsedMs: standardSearch.elapsedMs,
+            },
+          } : {}),
+        })
+      }
     }
     const declaredLethalTargetId =
       decision.action === 'attack'
@@ -665,6 +990,7 @@ export const simulateAiMatchDetailed = (
     if (decision.action === 'error') {
       invalidActionCount += 1
       playerBehavior[controller].invalidActionCount += 1
+      failureContext = decisionContext
       error =
         decision.error ??
         `AI 未推進狀態：${decision.description}`
@@ -673,14 +999,22 @@ export const simulateAiMatchDetailed = (
     if (decision.state === state) {
       deadlockCount += 1
       playerBehavior[controller].deadlockCount += 1
+      failureContext = decisionContext
       error = `AI 未推進狀態：${decision.description}`
       break
     }
+    lastDecisionContext = decisionContext
     state = decision.state
   }
 
   if (state.status !== 'finished' && !error) {
     turnCapReached = true
+    failureContext = lastDecisionContext ?? {
+      playerId: getActingPlayerId(state),
+      turnNumber: state.turnNumber,
+      phase: state.phase,
+      action: 'unknown',
+    }
     error = `超過最大行動數 ${maxActions}。`
   }
 
@@ -694,6 +1028,22 @@ export const simulateAiMatchDetailed = (
   }
 
   const endInfo = computeEndInfo(state, turnCapReached)
+  if (state.status === 'finished') {
+    for (const playerId of ['player-one', 'player-two'] as const) {
+      const transitions = ppoTransitionsByPlayer[playerId]
+      const last = transitions.at(-1)
+      if (last) {
+        const winnerId = state.result?.winnerId
+        const outcomeReward = winnerId === undefined ? 0 : winnerId === playerId ? 1 : -1
+        const lastPotential = ppoLastDecisionPotential[playerId] ?? 0
+        transitions[transitions.length - 1] = {
+          ...last,
+          reward: last.reward + braversePpoShapingReward(lastPotential, 0) + outcomeReward,
+          done: true,
+        }
+      }
+    }
+  }
   const behavior = computeBehaviorMetrics(
     replacementEvents,
     attackEvents,
@@ -745,5 +1095,9 @@ export const simulateAiMatchDetailed = (
       'player-two': playerBehavior['player-two'].pendingStrategyTelemetry,
     },
     decisionProfileByPlayer,
+    ppoTransitionsByPlayer,
+    advancedSearchTracesByPlayer,
+    ...(options.recordPublicDecisionDiagnostics ? { legalAttackSkipDiagnosticsByPlayer } : {}),
+    ...(failureContext ? { failureContext } : {}),
   }
 }

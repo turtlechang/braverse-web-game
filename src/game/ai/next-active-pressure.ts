@@ -27,7 +27,7 @@ const maximumDamage = (
   return best
 }
 
-const readySupports = (side: PlayerSideView): SupportCard[] => {
+export const getSupportsAfterNextActive = (side: PlayerSideView): SupportCard[] => {
   const supportLocks = new Set(side.nextActivePhasePreventedSupportIds ?? [])
   return side.supportArea.map((support) => ({
     ...support,
@@ -86,7 +86,7 @@ export const nextActivePressureLost = (
   if (unconditionalIds.size === 0 && conditionals.length === 0) return 0
 
   const normallyReady = normallyReadyCookies(side)
-  const supports = readySupports(side)
+  const supports = getSupportsAfterNextActive(side)
   const baselineDamage = maximumDamage(normallyReady, supports)
   const forcedLockedIds = new Set(unconditionalIds)
   const payable: ConditionalPrevention[] = []

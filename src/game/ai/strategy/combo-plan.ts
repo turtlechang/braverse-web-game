@@ -59,7 +59,7 @@ const capabilityValue: Partial<Record<CapabilityKind, number>> = {
 }
 
 const sameEffectBranch = (left: SynergyNode, right: SynergyNode): boolean => {
-  if (left.cardIndex !== right.cardIndex) return false
+  if (left.cardIndex !== right.cardIndex || left.timing !== right.timing) return false
   const minimum = Math.min(left.effectPath.length, right.effectPath.length)
   return left.effectPath.slice(0, minimum).every(
     (segment, index) => segment === right.effectPath[index],
@@ -95,8 +95,10 @@ const planId = (
   sharedTags: readonly StrategyTag[],
 ): string => [
   setup.cardId,
+  setup.timing,
   setup.effectPath.join('.'),
   payoff.cardId,
+  payoff.timing,
   payoff.effectPath.join('.'),
   [...sharedTags].sort().join('+'),
 ].join('>')

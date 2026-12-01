@@ -198,10 +198,16 @@ describe('MainMenu AI opponent options', () => {
       'cookierift-83', 'cookierift-793', 'cookierift-568', 'cookierift-506', 'cookierift-1035',
       'cookierift-16', 'cookierift-731', 'cookierift-1164', 'cookierift-1239', 'cookierift-1151',
       'cookierift-1259', 'cookierift-1207', 'cookierift-1268', 'cookierift-897', 'cookierift-283', 'cookierift-1140', 'cookierift-1248', 'cookierift-1127', 'cookierift-1001', 'cookierift-1174', 'cookierift-1290', 'cookierift-1291', 'cookierift-1295',
+      'tournament-20261025-nightowl',
+      'tournament-20261025-eutene',
+      'tournament-20261025-teacatchi',
+      'tournament-20261025-purple-finalist',
     ])
     expect(container.textContent).toContain('BS12 紅色｜Arena')
     expect(container.textContent).toContain('BS12 紅色｜韓版起始牌組（PVP KR）')
     expect(container.textContent).toContain('社群 藍紫｜Shadow Milk Homebrew')
+    expect(container.textContent).toContain('賽事 五色｜祖墳燃燒大法師（夜貓）')
+    expect(container.textContent).toContain('賽事 黃色｜競技場黃（年子）')
     expect(container.textContent).toContain('社群 黑色｜Pierre Poliviere')
     expect(container.textContent).toContain('社群 黃色｜Immortal Cheese (Ver 1)')
     expect(container.textContent).toContain('社群 紅色｜Basic red')

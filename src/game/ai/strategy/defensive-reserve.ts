@@ -4,12 +4,18 @@ import {
   getOpponentId,
 } from '../../helpers'
 import { getEnergyCostTotal, selectEnergyPayment } from '../../energy'
-import { isEffectConditionMet } from '../../effects'
+import { getAttackDiscardRequirement } from '../../battle'
+import { getAttackDamageAgainst, isEffectConditionMet } from '../../effects'
+import { getLegalTurnCommands } from '../../legal-actions'
+import { YELLOW_SAFE_DEFENSE_EXPERIMENT } from '../yellow-safe-defense-experiment'
+import { YELLOW_TRAP_CONDITION_EXPERIMENT } from '../yellow-trap-condition-experiment'
+import { BLUE_SAFE_DEFENSE_EXPERIMENT } from '../blue-safe-defense-experiment'
 import { getDiscardHandCostCandidates } from '../../skills'
 import type { PlayerActionCommand } from '../../commands'
 import { createPlayerView } from '../../player-view'
+import { maskGameStateForViewer } from '../../masked-state'
 import type { PlayerView } from '../../player-view'
-import type { AbilityCost, EffectContext, GameState, PlayerId } from '../../types'
+import type { AbilityCost, EffectContext, GameState, PlayerId, TurnPhase } from '../../types'
 import { getBreakAreaLevel } from '../../victory'
 
 export type DefensiveReserveReason =
@@ -32,6 +38,24 @@ export interface DefensiveReserveAssessment {
 
 const activeSupportCount = (view: PlayerView): number =>
   view.self.supportArea.filter((support) => !support.rested).length
+
+const hasKnownComposition = (view: PlayerView, color: 'yellow' | 'blue' | 'red' | 'purple' | 'black'): boolean => {
+  const own = view.self
+  const known = [...view.hand, ...own.battleArea.map(cookie => cookie.card),
+    ...own.supportArea.map(support => support.card), ...own.breakArea,
+    ...own.discardPile, ...(own.stage ? [own.stage.card] : [])]
+  const colored = known.filter(card => (card.cardColor ?? card.energyColor) !== undefined)
+  return colored.length >= 3 && colored.filter(card =>
+    (card.cardColor ?? card.energyColor) === color).length / colored.length >= 0.6
+}
+const hasKnownPublicBlackOpponent = (view: PlayerView): boolean => {
+  const side = view.opponent
+  const known = [...side.battleArea.map(cookie => cookie.card), ...side.supportArea.map(support => support.card),
+    ...side.breakArea, ...side.discardPile, ...(side.stage ? [side.stage.card] : [])]
+  const colored = known.filter(card => (card.cardColor ?? card.energyColor) !== undefined)
+  return colored.length >= 3 && colored.filter(card => (card.cardColor ?? card.energyColor) === 'black').length / colored.length >= .6
+}
+const hasKnownYellowComposition = (view: PlayerView): boolean => hasKnownComposition(view, 'yellow')
 
 export const hasLv5OpponentAttackThreat = (view: PlayerView): boolean =>
   view.opponent.battleArea.some(
@@ -79,12 +103,22 @@ const canPayDefense = (payment: DefensePayment, view: PlayerView): boolean =>
   getDiscardHandCostCandidates(payment.cost, view.hand, payment.sourceInstanceId).length >=
     (payment.cost.discardHand ?? 0)
 
-const payableTrapCosts = (view: PlayerView): DefensePayment[] =>
-  view.hand.flatMap((card) => card.type === 'trap' && card.trap
-    ? [card.trap.cost, ...(card.trap.alternativeCosts ?? [])]
+const payableTrapCosts = (view: PlayerView, allowConditionExperiment = true): DefensePayment[] =>
+  view.hand.flatMap((card) => {
+    if (card.type !== 'trap' || !card.trap) return []
+    const condition = card.trap.condition
+    // Only filter a currently unmet public Break condition. Unknown future
+    // battle conditions keep the existing conservative reservation behavior.
+    if (allowConditionExperiment && YELLOW_TRAP_CONDITION_EXPERIMENT && view.phase === 'main' && hasKnownYellowComposition(view) &&
+      condition?.kind === 'break-area-card-count-at-least' &&
+      view.self.breakArea.filter(breakCard =>
+        (condition.color === undefined || breakCard.energyColor === condition.color) &&
+        (condition.keyword === undefined || breakCard.keywords?.includes(condition.keyword)),
+      ).length < condition.count) return []
+    return [card.trap.cost, ...(card.trap.alternativeCosts ?? [])]
       .map(cost => ({ sourceInstanceId: card.instanceId, cost }))
       .filter(payment => canPayDefense(payment, view))
-    : [])
+  })
 
 const payableBlockerCosts = (view: PlayerView): DefensePayment[] =>
   view.self.battleArea.flatMap((cookie) => {
@@ -114,10 +148,12 @@ export const assessLv5DefensiveReserve = (
   afterView: PlayerView,
   command: PlayerActionCommand,
   beforeState: GameState,
+  searchRootPhase: TurnPhase = beforeView.phase,
+  isActualRoot: boolean = true,
 ): DefensiveReserveAssessment => {
   const activeSupportBefore = activeSupportCount(beforeView)
   const activeSupportAfter = activeSupportCount(afterView)
-  const trapPayments = payableTrapCosts(beforeView)
+  const trapPayments = payableTrapCosts(beforeView, searchRootPhase === 'main')
   const blockerPayments = payableBlockerCosts(beforeView)
   const onPlayEnergy = getOnPlayEnergyRequirement(beforeView)
   const opponentThreat = hasLv5OpponentAttackThreat(beforeView)
@@ -194,16 +230,22 @@ export const assessLv5DefensiveReserve = (
     defensePayments.some(payment => canPayDefense(payment, afterView))
   const shortage = Math.max(defenseStillPayable ? 0 : 1, reserveRequired - activeSupportAfter)
   if (command.kind === 'attack' && shortage > 0) {
+    // A previously payable defense is lost once. Two dead energy units do
+    // not lose more trap opportunities than one; board scoring values energy
+    // separately. Keep non-yellow and OnPlay reservation weights unchanged.
+    const unavailableYellowDefense = hasKnownYellowComposition(beforeView) &&
+      defensePayments.length > 0 && !defenseStillPayable
     return {
       reason,
       reserveRequired,
       activeSupportBefore,
       activeSupportAfter,
       shortage,
-      adjustment: -shortage * 24,
+      adjustment: -(unavailableYellowDefense ? 1 : shortage) * 24,
       detail:
         `Lv.5 保留 ${reserveRequired} 張活躍支援；此攻擊後只剩 ${activeSupportAfter} 張，` +
-        `不足 ${shortage} 張（${reason}）。`,
+        `不足 ${shortage} 張（${reason}）。` +
+        (unavailableYellowDefense ? '黃色以失去可支付的防守選項計價一次。' : ''),
     }
   }
 
@@ -216,6 +258,76 @@ export const assessLv5DefensiveReserve = (
     (reason === 'trap-in-hand' || reason === 'blocker-ready') &&
     activeSupportBefore >= reserveRequired && defenseStillPayable
   ) {
+    // Only affect the actual root's option to end. Skills, items and stages
+    // keep their original root scores and simulated continuations are unchanged.
+    if (isActualRoot && searchRootPhase === 'main' && defensePayments.length > 0 &&
+        hasKnownComposition(beforeView, 'blue') && hasKnownPublicBlackOpponent(beforeView)) {
+      const publicState = maskGameStateForViewer(beforeState, command.playerId)
+      const attacks = getLegalTurnCommands(publicState, command.playerId).filter(option => option.kind === 'attack')
+      const singleAttacker = new Set(attacks.map(option => option.attackerInstanceId)).size === 1
+      const hasNominalKnockout = attacks.some(option => {
+        const target = beforeView.opponent.battleArea.find(cookie => cookie.card.instanceId === option.targetInstanceId)
+        return target !== undefined && getAttackDamageAgainst(publicState, option.attackerInstanceId, option.targetInstanceId) >= target.hpCount
+      })
+      const canAttackWithDefense = (singleAttacker || hasKnownComposition(beforeView, 'blue')) && !hasNominalKnockout && attacks.some(attack => {
+        const attacker = beforeView.self.battleArea.find(cookie => cookie.card.instanceId === attack.attackerInstanceId)
+        const target = beforeView.opponent.battleArea.find(cookie => cookie.card.instanceId === attack.targetInstanceId)
+        const damage = getAttackDamageAgainst(publicState, attack.attackerInstanceId, attack.targetInstanceId)
+        if (!attacker || attacker.hpCount < 2 || !target || damage < 2 || damage >= target.hpCount ||
+            getAttackDiscardRequirement(publicState, command.playerId, attack.attackerInstanceId)) return false
+        const paymentIds = new Set(attack.supportPaymentIds)
+        const afterAttack: PlayerView = { ...beforeView, self: { ...beforeView.self,
+          supportArea: beforeView.self.supportArea.map(support => paymentIds.has(support.card.instanceId) ? { ...support, rested: true } : support),
+          battleArea: beforeView.self.battleArea.map(cookie => cookie.card.instanceId === attack.attackerInstanceId ? { ...cookie, rested: true } : cookie),
+        } }
+        return reason === 'trap-in-hand'
+          ? defensePayments.some(payment => canPayDefense(payment, afterAttack))
+          : reason === 'blocker-ready' && payableBlockerCosts(afterAttack).length > 0
+      })
+      if (canAttackWithDefense) return { reason, reserveRequired, activeSupportBefore, activeSupportAfter, shortage: 0, adjustment: 0,
+        detail: '有符合條件且仍可防守的攻擊，不對實際根節點的結束階段另給預留加分。' }
+    }
+    if ((YELLOW_SAFE_DEFENSE_EXPERIMENT && hasKnownYellowComposition(beforeView)) ||
+        (BLUE_SAFE_DEFENSE_EXPERIMENT && searchRootPhase === 'main' && hasKnownComposition(beforeView, 'blue'))) {
+      const safeAttack = getLegalTurnCommands(beforeState, command.playerId).some(attack => {
+        if (attack.kind !== 'attack' || getAttackDiscardRequirement(beforeState, command.playerId, attack.attackerInstanceId)) return false
+        const attacker = beforeView.self.battleArea.find(cookie => cookie.card.instanceId === attack.attackerInstanceId)
+        const target = beforeView.opponent.battleArea.find(cookie => cookie.card.instanceId === attack.targetInstanceId)
+        // Public damage modifiers can neutralize an attack completely. Do not
+        // discard the defense bonus for an attack with neither damage nor an
+        // attached attack effect; attacks with effects still need evaluation.
+        if (attacker && (attacker.card.attackEffects?.length ?? 0) === 0 &&
+          getAttackDamageAgainst(beforeState, attack.attackerInstanceId, attack.targetInstanceId) === 0) return false
+        const ownBreak = beforeView.self.breakArea.reduce((sum, card) => sum + card.level, 0)
+        const opponentBreak = beforeView.opponent.breakArea.reduce((sum, card) => sum + card.level, 0)
+        const exposedAndBehind = ownBreak >= 5 && ownBreak >= opponentBreak + 3 &&
+          attacker?.hpCount === 1 && target !== undefined &&
+          getAttackDamageAgainst(beforeState, attack.attackerInstanceId, attack.targetInstanceId) < target.hpCount &&
+          beforeView.opponent.handCount > 0 && beforeView.opponent.supportArea.some(support => !support.rested)
+        if (exposedAndBehind) return false
+        const paymentIds = new Set(attack.supportPaymentIds)
+        const postAttackView: PlayerView = {
+          ...beforeView,
+          self: {
+            ...beforeView.self,
+            supportArea: beforeView.self.supportArea.map(support =>
+              paymentIds.has(support.card.instanceId) ? { ...support, rested: true } : support),
+            battleArea: beforeView.self.battleArea.map(cookie =>
+              cookie.card.instanceId === attack.attackerInstanceId ? { ...cookie, rested: true } : cookie),
+          },
+        }
+        return reason === 'trap-in-hand'
+          ? defensePayments.some(payment => canPayDefense(payment, postAttackView))
+          : payableBlockerCosts(postAttackView).length > 0
+      })
+      if (safeAttack) {
+        return {
+          reason, reserveRequired, activeSupportBefore, activeSupportAfter,
+          shortage: 0, adjustment: 0,
+          detail: '存在合法攻擊，支付後仍保留可支付的防守選項；不額外獎勵直接結束階段。',
+        }
+      }
+    }
     return {
       reason,
       reserveRequired,
@@ -224,6 +336,33 @@ export const assessLv5DefensiveReserve = (
       shortage: 0,
       adjustment: 42,
       detail: `公開 ${reason} 需求成立，保留 ${activeSupportBefore} 張活躍支援供防守／下一步使用。`,
+    }
+  }
+
+  // Score only the actual root attack; a later simulated attack must not
+  // change the preceding support, skill, or item decision.
+  if (isActualRoot && command.kind === 'attack' && beforeState.phase === 'main' && searchRootPhase === 'main' &&
+      (hasKnownComposition(beforeView, 'red') || hasKnownComposition(beforeView, 'blue')) &&
+      shortage === 0 && defensePayments.length > 0) {
+    const publicState = maskGameStateForViewer(beforeState, command.playerId)
+    const attacker = beforeView.self.battleArea.find(cookie => cookie.card.instanceId === command.attackerInstanceId)
+    const target = beforeView.opponent.battleArea.find(cookie => cookie.card.instanceId === command.targetInstanceId)
+    const damage = getAttackDamageAgainst(publicState, command.attackerInstanceId, command.targetInstanceId)
+    const stillPayable = reason === 'trap-in-hand'
+      ? defensePayments.some(payment => afterView.hand.some(card => card.instanceId === payment.sourceInstanceId) && canPayDefense(payment, afterView))
+      : reason === 'blocker-ready' && payableBlockerCosts(afterView).length > 0
+    if (attacker && attacker.hpCount >= 2 && target && damage >= 2 && damage < target.hpCount && stillPayable &&
+        !getAttackDiscardRequirement(publicState, command.playerId, command.attackerInstanceId)) {
+      const legalAttacks = getLegalTurnCommands(publicState, command.playerId).filter(option => option.kind === 'attack')
+      const singleAttacker = new Set(legalAttacks.map(option => option.attackerInstanceId)).size === 1
+      const hasNominalKnockout = legalAttacks.some(option => {
+        const defender = beforeView.opponent.battleArea.find(cookie => cookie.card.instanceId === option.targetInstanceId)
+        return defender !== undefined && getAttackDamageAgainst(publicState, option.attackerInstanceId, option.targetInstanceId) >= defender.hpCount
+      })
+      if (singleAttacker && !hasNominalKnockout) return {
+        reason, reserveRequired, activeSupportBefore, activeSupportAfter, shortage: 0, adjustment: 42,
+        detail: '唯一可攻擊餅乾造成至少兩點公開普通傷害，且付款後仍可防守。',
+      }
     }
   }
 

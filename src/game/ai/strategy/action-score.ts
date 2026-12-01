@@ -41,10 +41,13 @@ export interface ActionScoreContribution {
     | 'on-play-followup'
     | 'legal-action-followup'
     | 'support-reentry-followup'
+    | 'self-trash-replacement-followup'
     | 'deployment-tempo'
     | 'opponent-response-minimax'
     | 'defensive-reserve'
     | 'endgame-survival'
+    | 'mill-refresh'
+    | 'pending-hand-disruption'
     | 'attack-tempo'
     | 'intent-continuity'
     | 'unsupported-effect'
@@ -63,6 +66,38 @@ export interface ActionScoreBreakdown {
   unsupportedEffectKinds: readonly string[]
   unknownInformationPenalty: number
   tieBreakKey: string
+}
+
+/** Benchmark-only bounded override for the existing Lv.5 attack-tempo signal. */
+export const isValidAttackTempoPenalty = (value: number): boolean =>
+  Number.isFinite(value) && value >= -200 && value <= 0
+
+/**
+ * Preserve the normal score pipeline while replacing only the public
+ * attack-tempo contribution when an opt-in Lv.5 pilot requests it.
+ */
+export const applyAttackTempoPenalty = (
+  breakdown: ActionScoreBreakdown,
+  attackTempoPenalty?: number,
+): ActionScoreBreakdown => {
+  if (attackTempoPenalty === undefined || !isValidAttackTempoPenalty(attackTempoPenalty)) {
+    return breakdown
+  }
+  const contributionIndex = breakdown.contributions.findIndex(
+    (contribution) => contribution.id === 'attack-tempo',
+  )
+  if (contributionIndex < 0) return breakdown
+  const current = breakdown.contributions[contributionIndex]!
+  if (current.amount === attackTempoPenalty) return breakdown
+  return {
+    ...breakdown,
+    total: breakdown.total + attackTempoPenalty - current.amount,
+    contributions: breakdown.contributions.map((contribution, index) =>
+      index === contributionIndex
+        ? { ...contribution, amount: attackTempoPenalty }
+        : contribution,
+    ),
+  }
 }
 
 export interface ScoreActionInput {
@@ -218,6 +253,7 @@ export const scoreAction = (input: ScoreActionInput): ActionScoreBreakdown => {
       detail: '此行動耗盡活躍支援，會失去本回合原本可支付的攻擊。',
     })
   }
+
 
   const profileValue = input.identity.kind === 'place-support'
     ? Math.round(input.deckProfile.axes['support-engine'].value * 8)

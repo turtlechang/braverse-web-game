@@ -1,0 +1,50 @@
+{
+  "id": "tournament-20261025-eutene",
+  "name": "競技場黃（Eutene｜2026 S3 Final 冠軍）",
+  "color": "yellow",
+  "format": "standard",
+  "author": "Eutene（年子）",
+  "sourceUrl": "/reference/decks/eutene-20261025.jpg",
+  "source": {
+    "kind": "user-provided-deck-image",
+    "filename": "868591333_1484436756922989_907030332112280599_n.jpg",
+    "sha256": "a9f5a1101bc779b2d2fa49d7d7d9461e1652292e756e5ccf0d2ed7d4f86f1c90",
+    "event": {
+      "date": "2026-10-25",
+      "name": "Brave League 2026 S3 Final 台灣地區",
+      "placement": "champion",
+      "swiss": ["loss-purple", "win-yellow", "win-red", "win-red", "win-red"],
+      "top8": "win-purple",
+      "top4": "win-nightowl-ancient-mage",
+      "final": "win-green-2-0"
+    },
+    "artPolicy": "Use the photographed printing when already formally available. The pictured P-176@1 alternate is not in the formal card pool; use its verified same-text canonical P-176 and preserve the original deck image. No alternate printing is promoted.",
+    "picturedUnavailablePrinting": {
+      "pictured": "P-176@1",
+      "playable": "P-176",
+      "officialImageUrl": "https://cookierunbraverse.com/data/en_storage/W0Cwvt-WIPy2aMtVCR9X_A.webp"
+    }
+  },
+  "entries": [
+    { "cardNumber": "BS12-033", "count": 4 },
+    { "cardNumber": "BS12-034", "count": 4 },
+    { "cardNumber": "BS12-035", "count": 4 },
+    { "cardNumber": "BS7-035@1", "count": 4 },
+    { "cardNumber": "BS7-038@1", "count": 4 },
+    { "cardNumber": "P-110", "count": 4 },
+    { "cardNumber": "P-111", "count": 4 },
+    { "cardNumber": "P-176", "count": 4 },
+    { "cardNumber": "BS4-038@1", "count": 4 },
+    { "cardNumber": "BS6-041", "count": 4 },
+    { "cardNumber": "BS6-042", "count": 4 },
+    { "cardNumber": "BS7-042", "count": 4 },
+    { "cardNumber": "ST7-017", "count": 4 },
+    { "cardNumber": "BS12-020", "count": 4 },
+    { "cardNumber": "BS12-022", "count": 4 }
+  ],
+  "extraDeckEntries": [
+    { "cardNumber": "BS10-048@1", "count": 1 },
+    { "cardNumber": "BS11-091", "count": 1 },
+    { "cardNumber": "BS12-036", "count": 3 }
+  ]
+}
