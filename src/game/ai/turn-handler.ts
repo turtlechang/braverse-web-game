@@ -16,7 +16,9 @@ import { getCurrentReplacementTask } from '../replacement'
 import { hasPendingCardResolution } from '../pending'
 import { advancePhase, canAttack } from '../turn'
 import { createPlayerView } from '../player-view'
+import type { NextTurnBreakThreatMode } from './strategy/next-turn-break-threat'
 import { selectSafeOptionalDrawCount } from './optional-draw-refresh-safety'
+import { chooseReplacementAvoidingFatalRefresh, shouldSkipFatalSelfMillOnPlay } from './pending-refresh-candidate'
 import {
   getActivatableSkillSources,
   getDiscardAllHandCostCandidates,
@@ -63,6 +65,9 @@ export interface AiTurnStrategy {
   strategyMemory?: AiStrategyMemory
   /** Lv.5 only: bounded public-information prior learned from BS9 matches. */
   tournamentExperienceProfile?: AiTournamentExperienceProfile | null
+  /** Benchmark-only Lv.5 ordinary-search override for attack tempo. */
+  attackTempoPenalty?: number
+  nextTurnBreakThreat?: NextTurnBreakThreatMode
   chooseEffectTargets: (
     state: GameState,
     context: EffectContext,
@@ -246,6 +251,9 @@ export const handleAiTurnState = (
   playerId: PlayerId,
   strategy: AiTurnStrategy,
 ): AiDecision => {
+  const resolveOnPlay = (current: GameState, source: CookieInBattle): AiDecision | null =>
+    strategy.currentLevel === 5 && shouldSkipFatalSelfMillOnPlay(current, playerId, source)
+      ? null : strategy.resolveSkill(current, playerId, source, 'on-play')
   if (state.pendingRefresh?.playerId === playerId) {
     const candidate = strategy.chooseRefresh?.(
       state,
@@ -280,7 +288,9 @@ export const handleAiTurnState = (
     !hasPendingCardResolution(state) &&
     replacementTask?.playerId === playerId
   ) {
-    const replacement = strategy.chooseReplacement(state, playerId, strategy.currentLevel)
+    const preferredReplacement = strategy.chooseReplacement(state, playerId, strategy.currentLevel)
+    const replacement = strategy.currentLevel === 5 && preferredReplacement
+      ? chooseReplacementAvoidingFatalRefresh(state, playerId, preferredReplacement) : preferredReplacement
     if (!replacement) {
       return {
         state: applyGameCommand(state, { kind: 'skip-replacement', playerId }),
@@ -298,7 +308,7 @@ export const handleAiTurnState = (
     )
     const onPlay =
       replaced && !replacedState.pendingRefresh
-        ? strategy.resolveSkill(replacedState, playerId, replaced, 'on-play')
+        ? resolveOnPlay(replacedState, replaced)
         : null
     return {
       state:
@@ -322,7 +332,7 @@ export const handleAiTurnState = (
         cookie.card.instanceId === state.pendingOnPlay?.sourceInstanceId,
     )
     const onPlay = source
-      ? strategy.resolveSkill(state, playerId, source, 'on-play')
+      ? resolveOnPlay(state, source)
       : null
     return (
       onPlay ?? {
@@ -465,13 +475,19 @@ export const handleAiTurnState = (
           context,
           ability.effects,
           strategy.chooseEffectTargets,
-          (effect, targetIds) =>
-            !(
+          (effect, targetIds) => {
+            // An HP-cost Cookie may leave play during payment. A required
+            // cost-selected target then has no recipient; do not execute this
+            // hypothetical Stage with an illegal empty target list.
+            if ('target' in effect && effect.target?.costSelected &&
+                targetIds.length < effect.target.min) return false
+            return !(
               (effect.kind === 'support-to-hand' ||
                 effect.kind === 'support-to-trash' ||
                 effect.kind === 'trash-to-support') &&
               targetIds.length < effect.amount
-          ),
+            )
+          },
           {
             sourceInstanceId: stage.card.instanceId,
             paymentIds: costIds.paymentIds,
@@ -556,12 +572,7 @@ export const handleAiTurnState = (
             (cookie) => cookie.card.instanceId === deployable.instanceId,
           )
           const onPlay = deployed
-            ? strategy.resolveSkill(
-                deployedState,
-                playerId,
-                deployed,
-                'on-play',
-              )
+            ? resolveOnPlay(deployedState, deployed)
             : null
           return {
             state:
@@ -607,7 +618,7 @@ export const handleAiTurnState = (
           (cookie) => cookie.card.instanceId === selectedExtraCard.instanceId,
         )
         const onPlay = deployed
-          ? strategy.resolveSkill(deployedState, playerId, deployed, 'on-play')
+          ? resolveOnPlay(deployedState, deployed)
           : null
         return {
           state:

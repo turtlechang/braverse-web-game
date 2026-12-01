@@ -31,6 +31,9 @@ export interface KnowledgeSource {
   event: KnowledgeSourceEvent
   observer: PlayerId
   commandLogIndex?: number
+  commandLogId?: number
+  /** The observation is valid only until the next command. */
+  untilNextCommand?: boolean
 }
 
 export interface KnownCardFact {
@@ -44,6 +47,7 @@ export interface KnownCardFact {
   indexFromBoundary?: number
   publicZone?: PublicZone
   certainty: KnowledgeCertainty
+  observedCard?: { type: GameCard['type']; energyColor?: GameCard['energyColor']; level?: number }
   source: KnowledgeSource
 }
 
@@ -73,6 +77,7 @@ export interface ObserveKnownDeckCardEvent extends KnowledgeEventBase {
   instanceId?: string
   position: Exclude<KnownPosition, 'public-zone'>
   indexFromBoundary?: number
+  observedCard?: KnownCardFact['observedCard']
   source: KnowledgeSource
 }
 
@@ -274,6 +279,7 @@ export const applyKnowledgeEvent = (
         certainty: event.visibility === 'public'
           ? 'publicly-revealed'
           : 'confirmed',
+        ...(event.observedCard ? { observedCard: event.observedCard } : {}),
         source: event.source,
       }
       return { ...state, facts: sortFacts([...existing, fact]) }

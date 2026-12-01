@@ -21,6 +21,8 @@ import {isCookieActivePhasePrevented} from './effects/targeting'
  */
 export interface CookieInBattleView {
   card: CookieCard
+  /** Printed level is retained separately because `card.level` is effective level. */
+  printedLevel?: number
   hpCount: number
   faceUpHpCards?: { position: number; card: GameCard }[]
   rested: boolean
@@ -30,6 +32,12 @@ export interface CookieInBattleView {
   nextActivePhaseDiscardToActivate?: number
   activePhasePreventedBySkill?: true
   battleEntryId?: string
+  enteredFrom?: NonNullable<import('./types').CookieInBattle['enteredFrom']>
+  enteredTurn?: number
+  levelOverride?: number
+  /** Public attached cards and Awaken underlays remain visible in battle. */
+  awakenedUnderlay?: CookieCard[]
+  equippedCards?: GameCard[]
   /** Public event for this battle entry, independent of its current rested state. */
   setActiveByEffectThisTurn?: boolean
 }
@@ -45,6 +53,10 @@ export interface PlayerSideView {
   deckCount: number
   /** Optional only for backwards-compatible serialized pre-BS8 views. */
   extraDeckCount?: number
+  /** Visible only on `self`: players know their own original deck composition. */
+  deckCardIds?: string[]
+  /** Visible only on `self`: players know their own original EXTRA composition. */
+  extraDeckCardIds?: string[]
   battleArea: CookieInBattleView[]
   supportArea: SupportCard[]
   breakArea: CookieCard[]
@@ -71,6 +83,11 @@ export interface PlayerView {
   firstPlayerId: PlayerId
   result: GameResult | null
   supportPlacedThisTurn: boolean
+  /** Public turn event; it remains true after the entered Cookie leaves battle. */
+  cookiesPlayedFromSupportThisTurn?: Partial<Record<PlayerId, boolean>>
+  /** Public Arena Cookie entries this turn; contains no hidden card identities. */
+  arenaCookiesPlacedInBreakThisTurn?: Partial<Record<PlayerId, number>>
+  cookiesPlacedFromBattleToDeckBottomThisTurn?: Partial<Record<PlayerId, boolean>>
   arenaCookiesPlacedFromBattleToDeckBottomThisTurn?: Partial<Record<PlayerId, boolean>>
   attackModifiers: AttackModifier[]
   damageReceivedModifiers: DamageReceivedModifier[]
@@ -100,6 +117,12 @@ const toSideView = (
         faceUpHpCards: cookie.hpCards.flatMap((card, position) =>
           cookie.faceUpHpCardInstanceIds?.includes(card.instanceId) ? [{ position, card }] : []),
       } : {}),
+      printedLevel: cookie.card.level,
+      ...(cookie.enteredFrom ? { enteredFrom: cookie.enteredFrom } : {}),
+      ...(cookie.enteredTurn !== undefined ? { enteredTurn: cookie.enteredTurn } : {}),
+      ...(cookie.levelOverride !== undefined ? { levelOverride: cookie.levelOverride } : {}),
+      ...(cookie.awakenedUnderlay?.length ? { awakenedUnderlay: cookie.awakenedUnderlay } : {}),
+      ...(cookie.equippedCards?.length ? { equippedCards: cookie.equippedCards } : {}),
       rested: cookie.rested,
       ...(state.preventCookieActiveNextPhase?.[playerId]?.includes(cookie.card.instanceId)
         ? { nextActivePhasePrevented: true as const }
@@ -135,7 +158,15 @@ export const createPlayerView = (
     viewerId,
     hand: state.players[viewerId].hand,
     extraDeck: state.players[viewerId].extraDeck ?? [],
-    self: toSideView(state, viewerId),
+    self: {
+      ...toSideView(state, viewerId),
+      ...(state.players[viewerId].deckComposition
+        ? { deckCardIds: [...state.players[viewerId].deckComposition!] }
+        : {}),
+      ...(state.players[viewerId].extraDeckComposition
+        ? { extraDeckCardIds: [...state.players[viewerId].extraDeckComposition!] }
+        : {}),
+    },
     opponent: toSideView(state, opponentId),
     turnNumber: state.turnNumber,
     phase: state.phase,
@@ -144,6 +175,11 @@ export const createPlayerView = (
     firstPlayerId: state.firstPlayerId,
     result: state.result,
     supportPlacedThisTurn: state.supportPlacedThisTurn,
+    cookiesPlayedFromSupportThisTurn: { ...state.cookiesPlayedFromSupportThisTurn },
+    arenaCookiesPlacedInBreakThisTurn: { ...(state.arenaCookiesPlacedInBreakThisTurn ?? {}) },
+    ...(state.cookiesPlacedFromBattleToDeckBottomThisTurn !== undefined
+      ? { cookiesPlacedFromBattleToDeckBottomThisTurn: { ...state.cookiesPlacedFromBattleToDeckBottomThisTurn } }
+      : {}),
     arenaCookiesPlacedFromBattleToDeckBottomThisTurn: { ...(state.arenaCookiesPlacedFromBattleToDeckBottomThisTurn ?? {}) },
     attackModifiers: state.attackModifiers,
     damageReceivedModifiers: state.damageReceivedModifiers,
