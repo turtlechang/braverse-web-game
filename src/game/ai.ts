@@ -94,6 +94,7 @@ import {
 } from './ai/strategy/pending-selection'
 import { commandActionTypes, describeCommand, handleAiRandomTurnState } from './ai/random-turn-handler'
 import { handleAiEvaluatedTurnState, handleAiTwoPlyTurnState, scoreAppliedSearchCommand } from './ai/evaluated-turn-handler'
+import { DEFAULT_LV5_VALUE_MODEL } from './ai/strategy/default-value-model'
 import {
   handleAiTurnState,
   chooseAiStageCostIds,
@@ -2006,8 +2007,14 @@ const handleAiPpoRefinementStep = (
 }
 
 const resolveTrainedValueModel = (options: AiStepOptions) => {
-  const candidate = options.valueModel ?? options.ppoModel
-  return candidate && candidate.updates > 0 ? candidate : undefined
+  if (options.valueModel === null) return undefined
+  if (options.valueModel !== undefined) {
+    return options.valueModel.updates > 0 ? options.valueModel : undefined
+  }
+  if (options.ppoModel !== undefined && options.ppoModel.updates > 0) {
+    return options.ppoModel
+  }
+  return DEFAULT_LV5_VALUE_MODEL
 }
 
 const handleAiAdvancedSearchStep = (
