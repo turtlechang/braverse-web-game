@@ -88,6 +88,7 @@ import {
 import { isLowOutputCardActionEligible } from './strategy/low-output-card-action'
 import { assessBreakHandoffRoot } from './strategy/break-handoff'
 import { isHandPressureRootCandidateEligible } from './strategy/hand-pressure'
+import { evaluateBraversePpoValue } from './strategy/ppo-braverse'
 import type { AiRootCandidateScore } from './strategy/tournament-experience'
 import {
   evaluatePlayerView,
@@ -1567,8 +1568,13 @@ export const handleAiTwoPlyTurnState = (
     hasKnownColorComposition(state, playerId, 'purple')
     ? publicMillPressure : () => 0
   const nextTurnBreakThreat = decisionLevel === 5 && state.phase === 'main' ? strategy.nextTurnBreakThreat : undefined
+  const valueNetLeafScore = (view: PlayerView): number =>
+    decisionLevel === 5 && strategy.valueModel && strategy.valueModel.updates > 0 && view.status === 'playing'
+      ? Math.tanh(evaluateBraversePpoValue(view, strategy.valueModel)) * 20
+      : 0
   const scoreSearchView = (view: PlayerView): number =>
     evaluatePlayerView(view) + lv4RiskBonus(view, playerId) + supportRaceScore(view) + scoreMillPressure(view) +
+    valueNetLeafScore(view) +
     (nextTurnBreakThreat ? scoreNextTurnBreakThreat(view, nextTurnBreakThreat) : 0)
   const rootReservation = decisionLevel === 5
     ? deriveResourceReservation(beforeView, rootLegalCommands)

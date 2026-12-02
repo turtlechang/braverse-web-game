@@ -746,6 +746,7 @@ export const simulateAiMatchDetailed = (
       experienceProfile,
       searchNow: options.searchNow,
       ppoModel: options.ppoModelByPlayer?.[controller],
+      valueModel: options.valueModelByPlayer?.[controller],
       ppoPreserveOpeningSupport: options.ppoPreserveOpeningSupport,
       recordPpoTrace: options.recordPpoTrace,
       advancedSearch,
