@@ -13,6 +13,7 @@ import type {
 } from '../../types'
 import {
   chooseMaskedPpoAction,
+  evaluateMaskedPpoValue,
   type MASKED_PPO_OPTIMIZER_VERSION,
   type MaskedPpoAction,
   type MaskedPpoModel,
@@ -54,6 +55,9 @@ export const evaluateBraversePpoPotential = (view: PlayerView): number => {
 
 export const braversePpoShapingReward = (previous: number, next: number): number =>
   BRAVERSE_PPO_GAMMA * next - previous
+
+export const evaluateBraversePpoValue = (view: PlayerView, model: MaskedPpoModel): number =>
+  evaluateMaskedPpoValue(model, encodeBraversePpoState(view))
 
 export interface BraversePpoCheckpoint {
   schemaVersion: 1

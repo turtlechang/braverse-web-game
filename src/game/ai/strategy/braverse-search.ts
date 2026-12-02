@@ -27,6 +27,8 @@ import { getAttackDamageAgainst, isOpponentDamagePrevented } from '../../effects
 import { getAttackEnergyCost, getEnergyCostTotal, getRemainingEnergyCost } from '../../energy'
 import { getSupportsAfterNextActive } from '../next-active-pressure'
 import { evaluatePlayerView } from './state-evaluation'
+import { evaluateBraversePpoValue } from './ppo-braverse'
+import type { MaskedPpoModel } from './ppo'
 import { expireInspectedTopKnowledge } from './inspected-top-knowledge'
 import { getKnownDeckFacts, type KnowledgeState } from './knowledge-state'
 import { scoreLv5PublicBoardTactics } from './lv5-board-tactics'
@@ -64,6 +66,7 @@ export interface BraverseSearchOptions {
   usePublicOpponentPrior?: boolean
   knowledgeState?: KnowledgeState
   regretStore?: MccfrRegretStore<PlayerId>
+  valueModel?: MaskedPpoModel
   now?: () => number
 }
 
@@ -978,6 +981,7 @@ export const createBraverseSearchModel = (
   preferredRootCommandKind?: string,
   restrictRootCommandKind = false,
   openingAttackReadiness = false,
+  valueModel?: MaskedPpoModel,
 ): BraverseSearchModel => {
   const rootActions = rootObservation && restrictRootCommandKind && preferredRootCommandKind
     ? rootObservation.legalActions.filter((action) => action.kind === preferredRootCommandKind)
@@ -1088,7 +1092,10 @@ export const createBraverseSearchModel = (
         ? openingAttackDelay(view.opponent) - openingAttackDelay(view.self)
         : 0
       const minimaxTactics = view.status === 'playing' ? scoreLv5PublicBoardTactics(view) : 0
-      return Math.tanh((evaluatePlayerView(view) + minimaxTactics + pendingAttackValue + attackReadiness) / 500)
+      const heuristicValue = Math.tanh((evaluatePlayerView(view) + minimaxTactics + pendingAttackValue + attackReadiness) / 500)
+      if (!valueModel || view.status !== 'playing') return heuristicValue
+      const learnedValue = Math.tanh(evaluateBraversePpoValue(view, valueModel))
+      return 0.25 * learnedValue + 0.75 * heuristicValue
     },
   }
 }
@@ -1168,11 +1175,12 @@ export const chooseBraverseSearchCommand = (
     ? stableJson(options.preferredRootCommand)
     : undefined
   const pairedConfirmation = options.algorithm === 'ismcts' && options.pairedRootConfirmation === true
+  const restrictKind = options.restrictRootCommandKind ?? pairedConfirmation
   const pairedBaseline = pairedConfirmation && baselineKey
     ? observation.legalActions.find((action) => stableJson(action) === baselineKey)
     : undefined
   if (pairedConfirmation && (!pairedBaseline || !observation.legalActions.some((action) =>
-    action.kind === pairedBaseline.kind && stableJson(action) !== baselineKey,
+    (!restrictKind || action.kind === pairedBaseline.kind) && stableJson(action) !== baselineKey,
   ))) {
     return {
       command: pairedBaseline ?? null,
@@ -1195,8 +1203,9 @@ export const chooseBraverseSearchCommand = (
   const model = createBraverseSearchModel(
     observation,
     preferredRootCommandKind,
-    pairedConfirmation || options.restrictRootCommandKind,
+    restrictKind,
     pairedConfirmation && options.openingAttackReadiness && !uncertainOpeningDefense,
+    options.valueModel,
   )
   // The budget measures tree search after the root observation and legal mask exist.
   const searchStartedAt = now()
@@ -1238,7 +1247,7 @@ export const chooseBraverseSearchCommand = (
         const baselineStat = result.actionStats.find((stat) => stat.actionKey === baselineKey)
         const selectedStat = result.actionStats.find((stat) => stat.actionKey === selectedKey)
         let hasComparableEvidence = false
-        if (baselineCommand && command.kind === baselineCommand.kind && selectedStat) {
+        if (baselineCommand && (!restrictKind || command.kind === baselineCommand.kind) && selectedStat) {
           if (pairedConfirmation && selectedStat.visits > 0) {
             const comparison = compareIsmctsRootActions(observation, playerId, model, {
               baseline: baselineCommand,

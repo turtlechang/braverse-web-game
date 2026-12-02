@@ -2005,6 +2005,11 @@ const handleAiPpoRefinementStep = (
   }
 }
 
+const resolveTrainedValueModel = (options: AiStepOptions) => {
+  const candidate = options.valueModel ?? options.ppoModel
+  return candidate && candidate.updates > 0 ? candidate : undefined
+}
+
 const handleAiAdvancedSearchStep = (
   state: GameState,
   playerId: PlayerId,
@@ -2029,6 +2034,7 @@ const handleAiAdvancedSearchStep = (
     preferredRootCommand,
     preferredRootCommandKind,
     regretStore: options.mccfrRegretStore,
+    valueModel: resolveTrainedValueModel(options),
     now: options.searchNow,
   })
   if (selection.trace.reason === 'baseline-feature-selected' && selection.command) {
@@ -2155,6 +2161,7 @@ export const takeAiStep = (
       (options.knowledgeState?.observerId === playerId ? expireInspectedTopKnowledge(options.knowledgeState, state) : options.knowledgeState)
     aiTurnStrategy.searchNow = options.searchNow
     aiTurnStrategy.strategyMemory = providedMemory
+    aiTurnStrategy.valueModel = resolveTrainedValueModel(options)
 
     const turnHandler =
       level === 1
@@ -2319,6 +2326,7 @@ export const simulateAiMatch = (
       memory: strategyMemories[controller],
       experienceProfile,
       searchNow: options.searchNow,
+      valueModel: options.valueModelByPlayer?.[controller],
       attackTempoPenalty: options.attackTempoPenaltyByPlayer?.[controller],
       nextTurnBreakThreat: options.nextTurnBreakThreatByPlayer?.[controller],
     })
