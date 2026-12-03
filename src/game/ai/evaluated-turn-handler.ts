@@ -89,6 +89,7 @@ import { isLowOutputCardActionEligible } from './strategy/low-output-card-action
 import { assessBreakHandoffRoot } from './strategy/break-handoff'
 import { isHandPressureRootCandidateEligible } from './strategy/hand-pressure'
 import { evaluateBraversePpoValue } from './strategy/ppo-braverse'
+import { selectColorRoutedValueModel } from './strategy/color-value-router'
 import type { AiRootCandidateScore } from './strategy/tournament-experience'
 import {
   evaluatePlayerView,
@@ -1568,10 +1569,11 @@ export const handleAiTwoPlyTurnState = (
     hasKnownColorComposition(state, playerId, 'purple')
     ? publicMillPressure : () => 0
   const nextTurnBreakThreat = decisionLevel === 5 && state.phase === 'main' ? strategy.nextTurnBreakThreat : undefined
-  const valueNetLeafScore = (view: PlayerView): number =>
-    decisionLevel === 5 && strategy.valueModel && strategy.valueModel.updates > 0 && view.status === 'playing'
-      ? Math.tanh(evaluateBraversePpoValue(view, strategy.valueModel)) * 20
-      : 0
+  const valueNetLeafScore = (view: PlayerView): number => {
+    if (decisionLevel !== 5 || view.status !== 'playing') return 0
+    const activeModel = selectColorRoutedValueModel(view, strategy.valueModels, strategy.valueModel)
+    return activeModel ? Math.tanh(evaluateBraversePpoValue(view, activeModel)) * 20 : 0
+  }
   const scoreSearchView = (view: PlayerView): number =>
     evaluatePlayerView(view) + lv4RiskBonus(view, playerId) + supportRaceScore(view) + scoreMillPressure(view) +
     valueNetLeafScore(view) +
@@ -1759,8 +1761,20 @@ export const handleAiTwoPlyTurnState = (
         }) }, createPlayerView(afterState, nextPlayerId), command,
           beforeState, state.phase, false).adjustment > 0
         ? -unspentAttackOpportunityPenalty(beforeState, nextPlayerId, command) : 0
+      const supportCookieOpportunityPenalty =
+        beforeState === state && state.phase === 'support' && command.kind === 'place-support' &&
+        hasKnownColorComposition(state, nextPlayerId, 'blue')
+          ? (() => {
+              const placed = beforeState.players[nextPlayerId].hand.find(
+                (card) => card.instanceId === command.instanceId,
+              )
+              if (placed?.type !== 'cookie') return 0
+              return placed.attack * 2 + Math.max(0, placed.hp - 2)
+            })()
+          : 0
       return beamStepBonus(beforeState, afterState, nextPlayerId, command) + supportDefenseTempoRefund +
         forecastOpponentEndgame(before, identity, effectiveDamage).score + deferredExtraHandCost -
+        supportCookieOpportunityPenalty -
         (beforeState === state && command.kind === 'deploy-cookie' &&
           (blackFatalRefresh(beforeState, afterState, nextPlayerId) || bluePurpleFatalRefresh(beforeState, afterState, nextPlayerId)) ? 10000 : 0) -
         (beforeState === state ? purpleLastReplacementPenalty(beforeState, nextPlayerId, command) : 0) -
