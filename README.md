@@ -193,6 +193,8 @@ ST6-006續批：原圖重讀、strict verified=1、候選Chrome雙尺寸18案、
 
 ## 開發背景
 
+2026-12-04 相依套件安全修補與工具鏈升級：`npm audit` 檢出 23 項 `devDependencies`（含 `cross-spawn`、`shell-quote` Critical 及 `vite`、`undici`、`postcss`、`vitest` 等）與 1 項正式環境 `ws` High 弱點；升級工具鏈與 `ws` 並同步調整 Vite 8.4 Rolldown `codeSplitting` 以維持首頁載入預算。
+
 2026-12-01 首頁載入進階瘦身：繼 PR #133 移除 `demo`/`test-state-runtime` 首頁預載後，進一步解決 UI 匯入 `src/game/index.ts` 間接拉入 AI／賽事引擎，以及 `generated-card-pool.ts` 與預組／情境模組重複打包原始官方卡表 JSON 造成首頁仍達 3.54 MB 的問題。
 
 2026-12-01 專案架構與效能全面優化（三波）：針對首頁預載約 3.9 MB 測試情境 `game-demo` 區塊、線上伺服器缺乏 payload／TTL／防洩漏保護、CI 單執行緒耗時過長、`AGENTS.md` 膨脹至 94 KB，以及本機／線上 Hooks 重複與巨型模組維護負擔，分三波完成結構性瘦身與安全強化。
@@ -599,6 +601,8 @@ CI/CD 採 GitHub Actions + Vercel Git Integration：GitHub Actions 執行卡牌�
 好友房開局由伺服器協調私密猜拳、勝者選擇先後攻、依順位調度、強制調度補償與起始餅乾覆蓋；開局操作直接疊加在對戰桌上，雙方完成後才同步揭示起始餅乾並進入正式回合。
 
 ## 目前進度
+
+2026-12-04 相依套件安全修補已完成：升級 `ws`（`^8.23.1`）、`concurrently`、`eslint`、`typescript-eslint`、`vite`（`^8.4.1`）、`vitest`（`^4.1.12`）與傳遞相依，達成 `npm audit` **0 vulnerabilities**（正式與開發相依共 24 項全數清除）；同步於 `vite.config.ts` 顯式設定 Rolldown `codeSplitting`（拆出 `vendor` 與 `card-pool`），`check:bundle` 維持 Entry JS 287.68 KiB／Initial JS 1,932.23 KiB（`npm ci`、`typecheck`、`lint`、`build`、`validate:cards` 與 10 檔／117 項定向 Vitest 通過）。
 
 2026-12-01 首頁再瘦身已完成：（1）抽出 `src/game/core.ts` 並將瀏覽器 UI 匯入指向 `game/core`（保留 `src/game/index.ts` 完整相容測試與 CLI），徹底將 `ai-*.js`（339 KiB）與 `tournament-*.js`（24 KiB）移出首頁預載，僅於 AI 回合動態載入；（2）新增 `src/game/card-pool-codec.ts` 並升級 `scripts/generate-card-pool.ts` 產出 100% 無損字串／物件去重編碼表，並修正 `starter-deck.ts`、`bs8-candidate-staging.ts`、`scenario.ts` 改讀 runtime 卡池、消除重複原始 JSON 匯入，使 `starter-deck-*.js` 自 2,388 KiB 降至 1,135 KiB（-52.5%）、首頁總預載 JS 自 3,541 KiB 降至 1,934 KiB（-45.4%）；（3）收緊 `check:bundle` 首頁預算至 2,400 KiB raw／520 KiB gzip 並禁止 `ai-`／`tournament-` 預載，另修正 `check:card-pool` 在 Windows CRLF 檢出時的誤報。
 
@@ -1125,6 +1129,7 @@ BS10 已完成候選匯入、轉接盤點、逐卡 Browser、正式 promote 與�
 
 | 日期 | 概要 |
 | --- | --- |
+| 2026-12-04 | 修復 `npm audit` 全數 24 項相依弱點（含 23 項 `devDependencies` 與正式環境 `ws`），升級工具鏈並於 `vite.config.ts` 設定 Rolldown `codeSplitting` 維持首頁載入預算，另清理 `package.json` 縮排。 |
 | 2026-12-01 | 三波架構與效能優化（PR #133）＋首頁再瘦身：動態切離首頁 demo／AI／tournament 預載、無損壓縮預編譯 runtime 卡池並消除重複 JSON 匯入（首頁預載 JS 總量降至 1,934 KiB）、收緊 bundle 檢查、瘦身 AGENTS.md、補強線上伺服器防護與測試、CI 並行分片與模組化拆分核心檔案。 |
 | 2026-10-18 | PR #125 後續修正社群起始牌組名稱／EXTRA 遺漏與 BS12 預設牌組 storage 寫入例外；45 項定向回歸及完整 Vitest 1,067 檔／21,302 項、typecheck、lint、build 通過，PR #126 Browser Smoke／Gate 通過，CI 待完成。 |
 | 2026-10-04 | 091／091@1雙尺寸188案、專項123項／受影響24檔667項、build／lint／strict2／2及AI／ST1核心同步通過；Chrome新目標正例／同名排除反例、16案可見紀錄與共用48案另列。一般6,994、cursor092／092@1、剩21基礎／32印刷。最新完整700檔／11,138項屬091前版本，本批全套留093；裁定留112全部印刷後，未promote。 |
