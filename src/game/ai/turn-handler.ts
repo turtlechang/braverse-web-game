@@ -44,6 +44,9 @@ import type { AiStrategyMemory } from './strategy/session'
 import type { AiTournamentExperienceProfile } from './strategy/tournament-experience'
 import type { PendingSelectionStrategy } from './strategy/pending-selection'
 import type { MaskedPpoModel } from './strategy/ppo'
+import { selectColorRoutedValueModel, type ColorValueModels } from './strategy/color-value-router'
+import { evaluateBraversePpoValue } from './strategy/ppo-braverse'
+import { evaluatePlayerView } from './strategy/state-evaluation'
 import type { AiDecision, AiLevel } from './types'
 import {
   evaluateHandQuality,
@@ -71,6 +74,8 @@ export interface AiTurnStrategy {
   nextTurnBreakThreat?: NextTurnBreakThreatMode
   /** Optional trained PPO/Value Net model for leaf evaluation. */
   valueModel?: MaskedPpoModel
+  /** Optional per-color Value Net routing table. */
+  valueModels?: ColorValueModels
   chooseEffectTargets: (
     state: GameState,
     context: EffectContext,
@@ -292,8 +297,40 @@ export const handleAiTurnState = (
     replacementTask?.playerId === playerId
   ) {
     const preferredReplacement = strategy.chooseReplacement(state, playerId, strategy.currentLevel)
-    const replacement = strategy.currentLevel === 5 && preferredReplacement
+    let replacement = strategy.currentLevel === 5 && preferredReplacement
       ? chooseReplacementAvoidingFatalRefresh(state, playerId, preferredReplacement) : preferredReplacement
+    if (strategy.currentLevel === 5 && replacement) {
+      const beforeView = createPlayerView(state, playerId)
+      const activeModel = selectColorRoutedValueModel(beforeView, strategy.valueModels, strategy.valueModel)
+      if (activeModel) {
+        const candidates = state.players[playerId].hand.filter(
+          (card) => card.type === 'cookie' && !card.extraDeckOrigin,
+        )
+        let bestCard = replacement
+        let bestScore = Number.NEGATIVE_INFINITY
+        for (const candidate of candidates) {
+          const safeCandidate = chooseReplacementAvoidingFatalRefresh(state, playerId, candidate)
+          if (!safeCandidate || safeCandidate.instanceId !== candidate.instanceId) continue
+          try {
+            const after = applyGameCommand(state, {
+              kind: 'replace-cookie',
+              playerId,
+              instanceId: candidate.instanceId,
+            })
+            if (after === state) continue
+            const afterView = createPlayerView(after, playerId)
+            const score = evaluatePlayerView(afterView) + Math.tanh(evaluateBraversePpoValue(afterView, activeModel)) * 20
+            if (score > bestScore) {
+              bestScore = score
+              bestCard = candidate
+            }
+          } catch {
+            // ignore illegal replacement candidate
+          }
+        }
+        replacement = bestCard
+      }
+    }
     if (!replacement) {
       return {
         state: applyGameCommand(state, { kind: 'skip-replacement', playerId }),

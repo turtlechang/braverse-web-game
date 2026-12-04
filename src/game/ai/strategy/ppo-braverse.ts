@@ -56,8 +56,57 @@ export const evaluateBraversePpoPotential = (view: PlayerView): number => {
 export const braversePpoShapingReward = (previous: number, next: number): number =>
   BRAVERSE_PPO_GAMMA * next - previous
 
+export const BRAVERSE_VALUE_STATE_FEATURE_COUNT = 84
+
+export const encodeBraverseValueState = (view: PlayerView): number[] => {
+  const selfActiveSupport = view.self.supportArea.filter((support) => !support.rested).length
+  const oppActiveSupport = view.opponent.supportArea.filter((support) => !support.rested).length
+  const selfBreak = countBreakLevel(view.self.breakArea)
+  const oppBreak = countBreakLevel(view.opponent.breakArea)
+  const selfNonExtraCookies = view.hand.filter(
+    (card) => card.type === 'cookie' && !card.extraDeckOrigin,
+  ).length
+  const selfHandTraps = view.hand.filter((card) => card.type === 'trap').length
+  const selfAttackReadyCookies = view.self.battleArea.filter(
+    (cookie) =>
+      !cookie.rested &&
+      !cookie.card.nonAttackable &&
+      selectEnergyPayment(getAttackEnergyCost(cookie.card), view.self.supportArea) !== null,
+  ).length
+  const oppFragileCookies = view.opponent.battleArea.filter((cookie) => cookie.hpCount <= 2).length
+  const selfFragileCookies = view.self.battleArea.filter((cookie) => cookie.hpCount <= 2).length
+  return [
+    ...encodeBraversePpoState(view),
+    Math.max(-1, Math.min(1, (view.self.supportArea.length - view.opponent.supportArea.length) / 10)),
+    Math.max(-1, Math.min(1, (selfActiveSupport - oppActiveSupport) / 10)),
+    Number(view.self.supportArea.length >= 5),
+    Number(view.self.supportArea.length >= 7),
+    Math.max(-1, Math.min(1, (oppBreak - selfBreak) / 10)),
+    Number(oppBreak >= 7),
+    Number(selfBreak >= 7),
+    Number(Boolean(view.self.stage?.card.stageAbility) && !view.self.stage?.rested),
+    Number(view.self.battleArea.length <= 1 && selfNonExtraCookies === 0),
+    Math.min(1, selfNonExtraCookies / 4),
+    Math.min(1, selfHandTraps / 4),
+    Number(selfHandTraps > 0 && selfActiveSupport >= 1),
+    Number(view.self.deckCount <= 5),
+    Number(view.opponent.deckCount <= 5),
+    Number(view.opponent.discardPile.length >= 10),
+    Number(view.self.discardPile.length >= 10),
+    Math.min(1, selfAttackReadyCookies / 3),
+    Math.min(1, oppFragileCookies / 3),
+    Math.min(1, selfFragileCookies / 3),
+    Math.max(-1, Math.min(1, (view.self.handCount - view.opponent.handCount) / 8)),
+  ]
+}
+
 export const evaluateBraversePpoValue = (view: PlayerView, model: MaskedPpoModel): number =>
-  evaluateMaskedPpoValue(model, encodeBraversePpoState(view))
+  evaluateMaskedPpoValue(
+    model,
+    model.stateFeatureCount === BRAVERSE_VALUE_STATE_FEATURE_COUNT
+      ? encodeBraverseValueState(view)
+      : encodeBraversePpoState(view),
+  )
 
 export interface BraversePpoCheckpoint {
   schemaVersion: 1

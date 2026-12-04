@@ -2041,6 +2041,7 @@ const handleAiAdvancedSearchStep = (
     preferredRootCommandKind,
     regretStore: options.mccfrRegretStore,
     valueModel: resolveTrainedValueModel(options),
+    valueModels: options.valueModels,
     now: options.searchNow,
   })
   if (selection.trace.reason === 'baseline-feature-selected' && selection.command) {
@@ -2168,6 +2169,7 @@ export const takeAiStep = (
     aiTurnStrategy.searchNow = options.searchNow
     aiTurnStrategy.strategyMemory = providedMemory
     aiTurnStrategy.valueModel = resolveTrainedValueModel(options)
+    aiTurnStrategy.valueModels = options.valueModels
 
     const turnHandler =
       level === 1
@@ -2333,6 +2335,7 @@ export const simulateAiMatch = (
       experienceProfile,
       searchNow: options.searchNow,
       valueModel: options.valueModelByPlayer?.[controller],
+      valueModels: options.valueModelsByPlayer?.[controller],
       attackTempoPenalty: options.attackTempoPenaltyByPlayer?.[controller],
       nextTurnBreakThreat: options.nextTurnBreakThreatByPlayer?.[controller],
     })
