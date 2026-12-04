@@ -195,6 +195,11 @@ const predictValue = (model: MaskedPpoModel, stateFeatures: readonly number[]): 
   )
 }
 
+export const evaluateMaskedPpoValue = (
+  model: MaskedPpoModel,
+  stateFeatures: readonly number[],
+): number => predictValue(model, stateFeatures)
+
 export const chooseMaskedPpoAction = (
   model: MaskedPpoModel,
   stateFeatures: readonly number[],

@@ -43,6 +43,7 @@ import type { KnowledgeState } from './strategy/knowledge-state'
 import type { AiStrategyMemory } from './strategy/session'
 import type { AiTournamentExperienceProfile } from './strategy/tournament-experience'
 import type { PendingSelectionStrategy } from './strategy/pending-selection'
+import type { MaskedPpoModel } from './strategy/ppo'
 import type { AiDecision, AiLevel } from './types'
 import {
   evaluateHandQuality,
@@ -68,6 +69,8 @@ export interface AiTurnStrategy {
   /** Benchmark-only Lv.5 ordinary-search override for attack tempo. */
   attackTempoPenalty?: number
   nextTurnBreakThreat?: NextTurnBreakThreatMode
+  /** Optional trained PPO/Value Net model for leaf evaluation. */
+  valueModel?: MaskedPpoModel
   chooseEffectTargets: (
     state: GameState,
     context: EffectContext,

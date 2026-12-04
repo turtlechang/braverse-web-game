@@ -89,6 +89,8 @@ export interface AiStepOptions {
   experienceProfile?: AiTournamentExperienceProfile | null
   /** Optional PPO challenger; refines legal same-kind root choices in support/main phases. */
   ppoModel?: MaskedPpoModel
+  /** Optional Value Net for leaf evaluation only (does not invoke the PPO policy head). Pass null to disable the default Value Net. */
+  valueModel?: MaskedPpoModel | null
   /** Benchmark option to keep Lv.5's first support decision for both seats. */
   ppoPreserveOpeningSupport?: boolean
   /** Capture numeric, PlayerView-derived PPO samples for offline training. */
@@ -167,6 +169,7 @@ export interface SimulateAiMatchOptions {
   /** 若指定玩家欄位，會覆蓋 shared experienceProfile；null 代表明確停用。 */
   experienceProfileByPlayer?: AiExperienceProfileByPlayer
   ppoModelByPlayer?: Partial<Record<PlayerId, MaskedPpoModel>>
+  valueModelByPlayer?: Partial<Record<PlayerId, MaskedPpoModel | null>>
   ppoPreserveOpeningSupport?: boolean
   recordPpoTrace?: boolean
   /** Collect sanitized public reasons for missed attacks; benchmark-only opt-in. */
