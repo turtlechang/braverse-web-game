@@ -359,8 +359,10 @@ function EffectPanelContent({
   const supportCostColorLabel = skill?.cost.supportToHandColor
     ? `${energyColorLabel[skill.cost.supportToHandColor]} `
     : ''
-  const supportCostKeywordLabel = skill?.cost.supportToHandKeyword === 'arena' ? '【Arena】' :
-    skill?.cost.supportToHandKeyword ? `【${skill.cost.supportToHandKeyword}】` : ''
+  const supportKeyword =
+    skill?.cost.supportToTrashKeyword ?? skill?.cost.supportToHandKeyword
+  const supportCostKeywordLabel = supportKeyword === 'arena' ? '【Arena】' :
+    supportKeyword ? `【${supportKeyword}】` : ''
   const isRestSupportAndDamageEffect =
     currentEffect?.kind === 'rest-support-and-damage'
   const selectedRestSupportIds = new Set(
@@ -753,7 +755,8 @@ function EffectPanelContent({
   const hasNextPhase =
     activePhaseIndex >= 0 && activePhaseIndex < phaseIds.length - 1
   const hasOptionalSkip =
-    !fixedTargets &&
+    // Fixed recipients do not remove the choice to decline an On Play skill.
+    (!fixedTargets || (pendingEffect?.optional === true && pendingEffect.trigger === 'on-play')) &&
     pendingEffect !== null &&
     ((pendingEffect.sourceKind === 'attack' &&
       currentEffect !== null &&

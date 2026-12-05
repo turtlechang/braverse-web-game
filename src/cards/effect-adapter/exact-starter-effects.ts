@@ -4269,12 +4269,13 @@ export const exactStarterEffects: Partial<Record<string, CardEffect[] | ((card: 
         kind: 'draw',
         amount: 1,
         condition: { kind: 'hand-count-at-most', count: 6 },
-      },
-      {
-        kind: 'deck-to-support',
-        amount: 1,
-        rested: true,
-        condition: { kind: 'hand-count-at-most', count: 6 },
+        thenEffects: [
+          {
+            kind: 'deck-to-support',
+            amount: 1,
+            rested: true,
+          },
+        ],
       },
     ],
     // BS7-050 Rockstar Cookie：昏厥時先支付「將 1 張支援卡返回手牌」的

@@ -31,6 +31,7 @@ import {
   isEffectConditionMet,
   isChooseOneModePlayable,
   isEffectUntargeted,
+  isSupportToHandCostCandidate,
   requiresEffectCardSelection,
   selectEnergyPayment,
   validateEnergyPayment,
@@ -427,6 +428,11 @@ export function useOnlinePendingEffect(params: {
             !abilityCostDraft.selectedPaymentIds.includes(
               support.card.instanceId,
             ) &&
+            isSupportToHandCostCandidate(abilityCostDraft.ability.cost, support) &&
+            (abilityCostDraft.ability.cost.supportToTrashKeyword === undefined ||
+              support.card.keywords?.includes(
+                abilityCostDraft.ability.cost.supportToTrashKeyword,
+              )) &&
             (abilityCostDraft.selectedCostSupportToTrashIds.length <
               draftSupportAreaCost ||
               abilityCostDraft.selectedCostSupportToTrashIds.includes(

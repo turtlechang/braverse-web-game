@@ -62,33 +62,22 @@ describe('AI capability promotion audit', () => {
     for (const id of ['BS11-047', 'BS11-064', 'BS11-083', 'BS11-031', 'BS8-042', 'BS9-043']) {
       expect(report.unsupportedCardIds).not.toContain(id)
     }
-    expect(report.unsupportedCardIds).toEqual([
-      'BS11-054',
-      'BS11-071',
-      'BS11-090',
-      'BS12-014',
-      'BS12-015',
-      'BS12-082',
-      'BS8-084',
-      'BS9-079',
-      'BS9-096',
-      'BS9-106',
-      'BS9-107',
-      'BS9-108',
-      'BS9-111',
-      'ST9-009',
-    ])
-    expect(report.status).toBe('conservative')
+    expect(report.unsupportedEffectKinds).toEqual({})
+    expect(report.unsupportedCardIds).toEqual([])
+    expect(report.status).toBe('ready')
   })
 
-  it('exposes the unmodeled non-green hand-to-trash trigger instead of claiming an unconditional draw', () => {
+  it('models ST9-009 hand-to-trash trigger as conditional draw instead of unsupported', () => {
     const entry = getAllCardPoolEntries().find(card => card.cardNumber === 'ST9-009')
     if (!entry) throw new Error('Missing original Wave Drop')
     const conversion = convertOfficialCardToGameCard(entry)
     if (conversion.status === 'unsupported') throw new Error(conversion.reason)
     const model = extractCardCapabilities(conversion.gameCard)
-    expect(model.unsupportedEffectKinds).toEqual(['hand-to-trash-trigger'])
-    expect(model.capabilities.some(capability => capability.kind === 'draw')).toBe(false)
+    expect(model.unsupportedEffectKinds).toEqual([])
+    expect(model.capabilities.some(capability =>
+      capability.kind === 'draw' &&
+      capability.certainty === 'conditional' &&
+      capability.eventRequirement?.kind === 'hand-to-trash-by-effect')).toBe(true)
   })
 
   it.each(['BS11-047', 'BS11-064', 'BS11-083'])('classifies original %s replacement as opponent control', id => {
