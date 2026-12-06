@@ -28,6 +28,7 @@ import {
   getTrashCookieToBreakAreaCostCandidates,
   getHandToBreakAreaCostCandidates,
   getTrashToDeckBottomCostCandidates,
+  getTrashToDeckCostCandidates,
   isEffectConditionMet,
   isChooseOneModePlayable,
   isEffectUntargeted,
@@ -69,6 +70,7 @@ type AbilityCostDraft = {
   selectedTrashCookieToBreakAreaIds: string[]
   selectedHandToBreakAreaIds: string[]
   selectedTrashToDeckBottomIds: string[]
+  selectedTrashToDeckIds: string[]
   /** 玩家為「選擇一項」挑過的模式，依序累積後隨 begin-* 指令送出。 */
   chooseOneModes: number[]
 }
@@ -502,6 +504,19 @@ export function useOnlinePendingEffect(params: {
       return { ...draft, selectedTrashToDeckBottomIds: [...selected, instanceId] }
     })
   }
+  const draftTrashToDeckCost = abilityCostDraft?.ability.cost.trashToDeck?.count ?? 0
+  const draftTrashToDeckCandidates = abilityCostDraft
+    ? getTrashToDeckCostCandidates(abilityCostDraft.ability.cost, game.players[viewerPlayerId].discardPile)
+    : []
+  const toggleDraftTrashToDeck = (instanceId: string) => {
+    setAbilityCostDraft(draft => {
+      if (!draft || !draftTrashToDeckCandidates.some(card => card.instanceId === instanceId)) return draft
+      const selected = draft.selectedTrashToDeckIds
+      if (selected.includes(instanceId)) return { ...draft, selectedTrashToDeckIds: selected.filter(id => id !== instanceId) }
+      if (selected.length >= draftTrashToDeckCost) return draft
+      return { ...draft, selectedTrashToDeckIds: [...selected, instanceId] }
+    })
+  }
 
   const toggleDraftTrashCookieToBreakArea = (instanceId: string) => {
     setAbilityCostDraft((draft) => {
@@ -895,6 +910,9 @@ export function useOnlinePendingEffect(params: {
         abilityCostDraft.selectedTrashToDeckBottomIds.length !== draftTrashToDeckBottomCost ||
         new Set(abilityCostDraft.selectedTrashToDeckBottomIds).size !== abilityCostDraft.selectedTrashToDeckBottomIds.length ||
         abilityCostDraft.selectedTrashToDeckBottomIds.some(id => !draftTrashToDeckBottomCandidates.some(card => card.instanceId === id)) ||
+        abilityCostDraft.selectedTrashToDeckIds.length !== draftTrashToDeckCost ||
+        new Set(abilityCostDraft.selectedTrashToDeckIds).size !== abilityCostDraft.selectedTrashToDeckIds.length ||
+        abilityCostDraft.selectedTrashToDeckIds.some(id => !draftTrashToDeckCandidates.some(card => card.instanceId === id)) ||
         !restSupportAndDamageSelectionValid ||
         (!draftRequiresPaymentBeforeTargets && requiresTargetSelection &&
           (selectedTargetIds.length < targetMin ||
@@ -926,6 +944,7 @@ export function useOnlinePendingEffect(params: {
             kind: 'begin-activate-skill',
             ...sharedCost,
             ...(cost.trashToDeckBottom ? { trashToDeckBottomIds: abilityCostDraft.selectedTrashToDeckBottomIds } : {}),
+            ...(cost.trashToDeck ? { trashToDeckIds: abilityCostDraft.selectedTrashToDeckIds } : {}),
             sourceInstanceId: abilityCostDraft.card.instanceId,
             trigger: abilityCostDraft.trigger,
             ...(cost.trashCookieToBreakArea ? { trashCookieToBreakAreaIds: abilityCostDraft.selectedTrashCookieToBreakAreaIds } : {}),
@@ -955,6 +974,7 @@ export function useOnlinePendingEffect(params: {
             kind: 'begin-activate-stage',
             ...sharedCost,
             ...(cost.trashToDeckBottom ? { trashToDeckBottomIds: abilityCostDraft.selectedTrashToDeckBottomIds } : {}),
+            ...(cost.trashToDeck ? { trashToDeckIds: abilityCostDraft.selectedTrashToDeckIds } : {}),
             supportToTrashIds: abilityCostDraft.selectedCostSupportToTrashIds,
           },
           `${abilityCostDraft.card.name}已確認場景代價與效果目標。`,
@@ -1075,6 +1095,7 @@ export function useOnlinePendingEffect(params: {
       (cost.trashCookieToBreakArea?.count ?? 0) > 0 ||
       (cost.handToBreakArea?.count ?? 0) > 0 ||
       (cost.trashToDeckBottom?.count ?? 0) > 0 ||
+      (cost.trashToDeck?.count ?? 0) > 0 ||
       (cost.battleCookieToHand?.count ?? 0) > 0 ||
       ability.effects.some(requiresEffectCardSelection)
     )
@@ -1103,6 +1124,7 @@ export function useOnlinePendingEffect(params: {
             selectedTrashCookieToBreakAreaIds: [],
             selectedHandToBreakAreaIds: [],
             selectedTrashToDeckBottomIds: [],
+            selectedTrashToDeckIds: [],
             chooseOneModes: [],
           },
     )
@@ -1337,6 +1359,7 @@ export function useOnlinePendingEffect(params: {
           selectedTrashCookieToBreakAreaIds: abilityCostDraft.selectedTrashCookieToBreakAreaIds,
           selectedHandToBreakAreaIds: abilityCostDraft.selectedHandToBreakAreaIds,
           selectedTrashToDeckBottomIds: abilityCostDraft.selectedTrashToDeckBottomIds,
+          selectedTrashToDeckIds: abilityCostDraft.selectedTrashToDeckIds,
           chooseOneModes: abilityCostDraft.chooseOneModes,
           skillActivated: false,
           optional: abilityCostDraft.trigger === 'passive' || abilityCostDraft.trigger === 'on-play',
@@ -1525,6 +1548,10 @@ export function useOnlinePendingEffect(params: {
     draftTrashToDeckBottomCost,
     selectedDraftTrashToDeckBottomIds: new Set(abilityCostDraft?.selectedTrashToDeckBottomIds ?? []),
     toggleDraftTrashToDeckBottom,
+    draftTrashToDeckCandidates,
+    draftTrashToDeckCost,
+    selectedDraftTrashToDeckIds: new Set(abilityCostDraft?.selectedTrashToDeckIds ?? []),
+    toggleDraftTrashToDeck,
     draftRequiresPaymentBeforeTargets,
     abilityCostDraft,
     cancelAbilityCostDraft,

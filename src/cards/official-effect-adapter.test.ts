@@ -1921,12 +1921,13 @@ describe('Starter Deck RED official effect adapter', () => {
               kind: 'support-to-hand',
               amount: 1,
               condition: { kind: 'hand-count-at-most', count: 6 },
-            },
-            {
-              kind: 'deck-to-support',
-              amount: 1,
-              rested: true,
-              condition: { kind: 'hand-count-at-most', count: 6 },
+              thenEffects: [
+                {
+                  kind: 'deck-to-support',
+                  amount: 1,
+                  rested: true,
+                },
+              ],
             },
           ],
         })
