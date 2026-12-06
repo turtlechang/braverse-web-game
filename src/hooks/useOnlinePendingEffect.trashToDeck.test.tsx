@@ -3,7 +3,7 @@ import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 import { convertOfficialCardToGameCard } from '../cards/official-card-adapter'
-import { applyGameCommand, createDemoGame, getCardPoolEntry, type CookieCard, type GameCommand } from '../game'
+import { applyGameCommand, createDemoGame, getCardPoolEntry, type CookieCard, type GameCommand, type GameState } from '../game'
 import { useOnlinePendingEffect } from './useOnlinePendingEffect'
 
 ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
@@ -43,7 +43,7 @@ it('P-119 online selects trashToDeck cost candidates and forwards trashToDeckIds
   let captured: ReturnType<typeof useOnlinePendingEffect> | null = null
   const commands: GameCommand[] = []
   function Harness() {
-    const [game, setGame] = useState(initial)
+    const [game, setGame] = useState<GameState>(initial)
     captured = useOnlinePendingEffect({
       game,
       viewerPlayerId: 'player-one',

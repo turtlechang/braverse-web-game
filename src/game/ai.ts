@@ -94,7 +94,6 @@ import {
 } from './ai/strategy/pending-selection'
 import { commandActionTypes, describeCommand, handleAiRandomTurnState } from './ai/random-turn-handler'
 import { handleAiEvaluatedTurnState, handleAiTwoPlyTurnState, scoreAppliedSearchCommand } from './ai/evaluated-turn-handler'
-import { DEFAULT_COLOR_VALUE_MODELS } from './ai/strategy/default-value-model'
 import {
   handleAiTurnState,
   chooseAiStageCostIds,
@@ -2042,7 +2041,7 @@ const handleAiAdvancedSearchStep = (
     preferredRootCommandKind,
     regretStore: options.mccfrRegretStore,
     valueModel: resolveTrainedValueModel(options),
-    valueModels: options.valueModel === null ? undefined : (options.valueModels ?? DEFAULT_COLOR_VALUE_MODELS),
+    valueModels: options.valueModels,
     now: options.searchNow,
   })
   if (selection.trace.reason === 'baseline-feature-selected' && selection.command) {
@@ -2170,8 +2169,7 @@ export const takeAiStep = (
     aiTurnStrategy.searchNow = options.searchNow
     aiTurnStrategy.strategyMemory = providedMemory
     aiTurnStrategy.valueModel = resolveTrainedValueModel(options)
-    aiTurnStrategy.valueModels =
-      options.valueModel === null ? undefined : (options.valueModels ?? DEFAULT_COLOR_VALUE_MODELS)
+    aiTurnStrategy.valueModels = options.valueModels
 
     const turnHandler =
       level === 1

@@ -34,9 +34,6 @@ const buildBs1053State = (handCount: number): GameState => {
             card: source,
             hpCards: [makeCard('BS1-053', 'p1-hp-1'), makeCard('BS1-053', 'p1-hp-2')],
             rested: false,
-            damageTaken: 0,
-            attachedItems: [],
-            summonedThisTurn: false,
           },
         ],
         supportArea: [

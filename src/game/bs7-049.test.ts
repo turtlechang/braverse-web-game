@@ -34,9 +34,6 @@ const buildBs7049State = (handCount: number): GameState => {
             card: crepe,
             hpCards: [makeCard('BS7-044', 'p1-hp-1'), makeCard('BS7-044', 'p1-hp-2')],
             rested: false,
-            damageTaken: 0,
-            attachedItems: [],
-            summonedThisTurn: false,
           },
         ],
         supportArea: [
