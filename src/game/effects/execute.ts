@@ -2227,7 +2227,6 @@ const executeCardEffectCore = (
       getSupportEffectCandidates(state, context, {
         side: effect.side,
         activeOnly: effect.activeOnly,
-        restedOnly: effect.restedOnly,
         keyword: effect.keyword,
       }).map((support) => support.card.instanceId),
     )
