@@ -319,7 +319,11 @@ export const handleAiTurnState = (
             })
             if (after === state) continue
             const afterView = createPlayerView(after, playerId)
-            const score = evaluatePlayerView(afterView) + Math.tanh(evaluateBraversePpoValue(afterView, activeModel)) * 20
+            const domainAnchor = candidate.instanceId === replacement.instanceId ? 12 : 0
+            const score =
+              evaluatePlayerView(afterView) +
+              domainAnchor +
+              Math.tanh(evaluateBraversePpoValue(afterView, activeModel)) * 8
             if (score > bestScore) {
               bestScore = score
               bestCard = candidate
