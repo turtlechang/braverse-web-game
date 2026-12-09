@@ -452,6 +452,23 @@ export const createPendingSelectionStrategy = (
     enabled,
     orderCostIds: (candidateIds, count) =>
       (level === 5 ? chooseSupportCostIds(view, candidateIds, count, retention) : null) ??
+      (level === 5 && candidateIds.length > 0 && candidateIds.every((id) => view.hand.some((c) => c.instanceId === id))
+        ? (() => {
+            const nonExtraCookiesInHand = view.hand.filter((c) => c.type === 'cookie' && !c.extraDeckOrigin).length
+            const oppThreat = hasLv5OpponentAttackThreat(view)
+            const handDiscardCost = (id: string): number => {
+              const card = cardsByInstanceId.get(id)
+              let cost = retention(id)
+              if (card?.type === 'cookie' && !card.extraDeckOrigin && nonExtraCookiesInHand <= 1) cost += 120
+              if (oppThreat && card?.type === 'trap' && card.trap &&
+                selectEnergyPayment(card.trap.cost.energy ?? card.trap.cost, view.self.supportArea) !== null) cost += 45
+              return cost
+            }
+            return [...candidateIds]
+              .sort((left, right) => handDiscardCost(left) - handDiscardCost(right) || left.localeCompare(right))
+              .slice(0, count)
+          })()
+        : null) ??
       stableByRetention(candidateIds, 1).slice(0, count),
     orderPaymentIds: (candidateIds) => [...candidateIds].sort((left, right) => {
       const leftSupport = view.self.supportArea.find(
@@ -556,17 +573,50 @@ export const createPendingSelectionStrategy = (
       if (level !== 5 || original?.type !== 'cookie') {
         return ranked[0]
       }
+      const breakLevel = view.self.breakArea.reduce((sum, card) => sum + card.level, 0)
+      const opponentThreat = view.opponent.battleArea.some(
+        (cookie) => !cookie.rested && !cookie.card.nonAttackable && cookie.card.attack > 0,
+      )
+      const nextSupports = getSupportsAfterNextActive(view.self)
+      const cookieCandidates = ranked
+        .map((id, index) => ({ id, index, card: cardsByInstanceId.get(id) }))
+        .filter((entry): entry is { id: string; index: number; card: CookieCard } => entry.card?.type === 'cookie')
+      const hasMultiHpCandidate = cookieCandidates.some(({ card }) => card.hp >= 2)
+      const scoreLv5Replacement = (card: CookieCard): number => {
+        let score = card.hp * 14 + card.attack * 9 + card.level * 5
+        if (card.hp <= 1 && hasMultiHpCandidate) {
+          score -= (breakLevel >= 7 || opponentThreat) ? 85 : 55
+        }
+        if (breakLevel + card.level >= 10) {
+          score -= 45
+        }
+        if (selectEnergyPayment(getAttackEnergyCost(card), nextSupports) !== null) {
+          score += 10
+        }
+        if (card.officialType === 'flip' || Boolean(card.flip)) {
+          score -= 10
+        }
+        return score
+      }
+      const bestByCombat = cookieCandidates
+        .slice()
+        .sort((left, right) => {
+          const scoreDelta = scoreLv5Replacement(right.card) - scoreLv5Replacement(left.card)
+          if (scoreDelta !== 0) return scoreDelta
+          return left.index - right.index
+        })[0]
+      const chosen = bestByCombat ? bestByCombat.card : original
+      const chosenId = bestByCombat ? bestByCombat.id : ranked[0]
       const upgradeSameStat = chooseStrictKoSameStatReplacement(
         view,
         cardsByInstanceId,
         ranked,
-        original,
+        chosen,
       )
       if (view.activePlayerId === view.viewerId || view.self.battleArea.length !== 1) {
-        return upgradeSameStat ?? ranked[0]
+        return upgradeSameStat ?? chosenId
       }
-      const breakLevel = view.self.breakArea.reduce((sum, card) => sum + card.level, 0)
-      if (breakLevel + original.level < 10) return upgradeSameStat ?? ranked[0]
+      if (breakLevel + chosen.level < 10) return upgradeSameStat ?? chosenId
 
       const ownCards = [...view.hand, ...view.self.battleArea.map(cookie => cookie.card),
         ...view.self.supportArea.map(support => support.card), ...view.self.breakArea,
@@ -574,7 +624,7 @@ export const createPendingSelectionStrategy = (
       const colored = ownCards.filter(card => (card.cardColor ?? card.energyColor) !== undefined)
       const greenCount = colored.filter(card => (card.cardColor ?? card.energyColor) === 'green').length
       if (colored.length < 3 || greenCount / colored.length < 0.6) {
-        return upgradeSameStat ?? ranked[0]
+        return upgradeSameStat ?? chosenId
       }
 
       const survivor = view.self.battleArea[0]
@@ -585,9 +635,9 @@ export const createPendingSelectionStrategy = (
       return ranked.find(id => {
         const card = cardsByInstanceId.get(id)
         return card?.type === 'cookie' && breakLevel + card.level < 10 &&
-          card.level * original.hp <= original.level * card.hp &&
-          (!visiblyVulnerable || card.hp >= original.hp)
-      }) ?? upgradeSameStat ?? ranked[0]
+          card.level * chosen.hp <= chosen.level * card.hp &&
+          (!visiblyVulnerable || card.hp >= chosen.hp)
+      }) ?? upgradeSameStat ?? chosenId
     },
     chooseRefreshId: (candidateIds) => {
       const breakLevel = view.self.breakArea.reduce((sum, card) => sum + card.level, 0)
