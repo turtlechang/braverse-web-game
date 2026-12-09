@@ -230,6 +230,30 @@ export const assessLv5DefensiveReserve = (
     defensePayments.some(payment => canPayDefense(payment, afterView))
   const shortage = Math.max(defenseStillPayable ? 0 : 1, reserveRequired - activeSupportAfter)
   if (command.kind === 'attack' && shortage > 0) {
+    // Public lethal knockout (especially Break-10 win) takes priority over
+    // holding a defensive trap/blocker in hand.
+    const target = beforeView.opponent.battleArea.find(
+      (cookie) => cookie.card.instanceId === command.targetInstanceId,
+    )
+    if (target) {
+      const publicState = maskGameStateForViewer(beforeState, command.playerId)
+      const damage = getAttackDamageAgainst(publicState, command.attackerInstanceId, command.targetInstanceId)
+      if (damage >= target.hpCount) {
+        const oppBreak = beforeView.opponent.breakArea.reduce((sum, card) => sum + card.level, 0)
+        const targetLevel = target.printedLevel ?? target.card.level
+        if (oppBreak + targetLevel >= 10) {
+          return {
+            reason,
+            reserveRequired,
+            activeSupportBefore,
+            activeSupportAfter,
+            shortage,
+            adjustment: 0,
+            detail: '公開 Break 10 致勝攻擊優先於保留被動防守支援。',
+          }
+        }
+      }
+    }
     // A previously payable defense is lost once. Two dead energy units do
     // not lose more trap opportunities than one; board scoring values energy
     // separately. Keep non-yellow and OnPlay reservation weights unchanged.
@@ -286,6 +310,81 @@ export const assessLv5DefensiveReserve = (
       })
       if (canAttackWithDefense) return { reason, reserveRequired, activeSupportBefore, activeSupportAfter, shortage: 0, adjustment: 0,
         detail: '有符合條件且仍可防守的攻擊，不對實際根節點的結束階段另給預留加分。' }
+    }
+    if (isActualRoot && searchRootPhase === 'main') {
+      const publicState = maskGameStateForViewer(beforeState, command.playerId)
+      const oppBreak = beforeView.opponent.breakArea.reduce((sum, card) => sum + card.level, 0)
+      const legalAttacks = getLegalTurnCommands(publicState, command.playerId).filter(
+        (option) => option.kind === 'attack',
+      )
+      const hasBreak10Lethal = legalAttacks.some((attack) => {
+        const target = beforeView.opponent.battleArea.find(
+          (cookie) => cookie.card.instanceId === attack.targetInstanceId,
+        )
+        if (!target) return false
+        const dmg = getAttackDamageAgainst(publicState, attack.attackerInstanceId, attack.targetInstanceId)
+        return dmg >= target.hpCount && oppBreak + (target.printedLevel ?? target.card.level) >= 10
+      })
+      if (hasBreak10Lethal) {
+        return {
+          reason, reserveRequired, activeSupportBefore, activeSupportAfter,
+          shortage: 0, adjustment: 0,
+          detail: '存在公開 Break 10 致勝攻擊；不獎勵直接結束主要階段。',
+        }
+      }
+      const safeAttack = legalAttacks.some(attack => {
+        if (getAttackDiscardRequirement(publicState, command.playerId, attack.attackerInstanceId)) return false
+        const attacker = beforeView.self.battleArea.find(cookie => cookie.card.instanceId === attack.attackerInstanceId)
+        const target = beforeView.opponent.battleArea.find(cookie => cookie.card.instanceId === attack.targetInstanceId)
+        if (attacker && (attacker.card.attackEffects?.length ?? 0) === 0 &&
+          getAttackDamageAgainst(publicState, attack.attackerInstanceId, attack.targetInstanceId) === 0) return false
+        const ownBreak = beforeView.self.breakArea.reduce((sum, card) => sum + card.level, 0)
+        const exposedAndBehind = ownBreak >= 5 && ownBreak >= oppBreak + 3 &&
+          attacker?.hpCount === 1 && target !== undefined &&
+          getAttackDamageAgainst(publicState, attack.attackerInstanceId, attack.targetInstanceId) < target.hpCount &&
+          beforeView.opponent.handCount > 0 && beforeView.opponent.supportArea.some(support => !support.rested)
+        if (exposedAndBehind) return false
+        const paymentIds = new Set(attack.supportPaymentIds)
+        const postAttackView: PlayerView = {
+          ...beforeView,
+          self: {
+            ...beforeView.self,
+            supportArea: beforeView.self.supportArea.map(support =>
+              paymentIds.has(support.card.instanceId) ? { ...support, rested: true } : support),
+            battleArea: beforeView.self.battleArea.map(cookie =>
+              cookie.card.instanceId === attack.attackerInstanceId ? { ...cookie, rested: true } : cookie),
+          },
+        }
+        return reason === 'trap-in-hand'
+          ? defensePayments.some(payment => canPayDefense(payment, postAttackView))
+          : payableBlockerCosts(postAttackView).length > 0
+      })
+      if (safeAttack) {
+        return {
+          reason, reserveRequired, activeSupportBefore, activeSupportAfter,
+          shortage: 0, adjustment: 0,
+          detail: '存在合法攻擊，支付後仍保留可支付的防守選項；不額外獎勵直接結束階段。',
+        }
+      }
+      const ownBreak = beforeView.self.breakArea.reduce((sum, card) => sum + card.level, 0)
+      const hasKnockoutAttack = legalAttacks.some((attack) => {
+        const target = beforeView.opponent.battleArea.find(
+          (cookie) => cookie.card.instanceId === attack.targetInstanceId,
+        )
+        return target !== undefined &&
+          getAttackDamageAgainst(publicState, attack.attackerInstanceId, attack.targetInstanceId) >= target.hpCount
+      })
+      const hasStrongAttack = legalAttacks.some((attack) => {
+        const dmg = getAttackDamageAgainst(publicState, attack.attackerInstanceId, attack.targetInstanceId)
+        return dmg >= 2 && !getAttackDiscardRequirement(publicState, command.playerId, attack.attackerInstanceId)
+      })
+      if (hasKnockoutAttack || (hasStrongAttack && (ownBreak >= oppBreak + 2 || oppBreak >= 6 || ownBreak >= 6))) {
+        return {
+          reason, reserveRequired, activeSupportBefore, activeSupportAfter,
+          shortage: 0, adjustment: 8,
+          detail: '存在擊倒或高傷害合法攻擊；降低被動結束主要階段的保留加分以避免錯失節奏。',
+        }
+      }
     }
     if ((YELLOW_SAFE_DEFENSE_EXPERIMENT && hasKnownYellowComposition(beforeView)) ||
         (BLUE_SAFE_DEFENSE_EXPERIMENT && searchRootPhase === 'main' && hasKnownComposition(beforeView, 'blue'))) {

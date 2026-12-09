@@ -41,6 +41,7 @@ export const createPublicAttackAllocationForecast = (options: {
   shouldStop?: () => boolean
   rewardGreenContinuation?: boolean
   rewardYellowContinuation?: boolean
+  rewardGeneralContinuation?: boolean
 } = {}) => {
   const caches = new WeakMap<GameState, Map<PlayerId, Map<string, number> | null>>()
   return (state: GameState, playerId: PlayerId, command: PlayerActionCommand) => {
@@ -177,6 +178,7 @@ export const createPublicAttackAllocationForecast = (options: {
         for (const attack of initial) {
           if (options.shouldStop?.()) { truncated = true; break }
           const first = applyNormalPotential(publicState, attack)
+          const firstBreakLimit = getBreakAreaLevel(first.state, opponentId) >= 10
           const rest = bestRemaining(first.state, 1)
           const firstKnockout = first.value > 0 || (!truncated && rewardYellow && !first.projectedThen && hasKnownFreeThenKnockout(first.state, attack))
           results.push({
@@ -184,24 +186,36 @@ export const createPublicAttackAllocationForecast = (options: {
             value: first.value + rest.value,
             continuationValue: rest.value,
             firstKnockout,
+            firstBreakLimit,
             attacks: 1 + rest.attacks,
-            breakLimit: rest.breakLimit,
+            breakLimit: firstBreakLimit || rest.breakLimit,
           })
           if (truncated) break
         }
+        const hasImmediateBreakLimit = results.some(r => r.firstBreakLimit)
         const hasBreakLimit = results.some(r => r.breakLimit)
-        const best = Math.max(...results.filter(r => !hasBreakLimit || r.breakLimit).map(r => r.value))
+        const selfBreak = getBreakAreaLevel(publicState, playerId)
+        const hasImmediateKo = results.some(r => r.firstKnockout)
+        const best = Math.max(...results.filter(r =>
+          hasImmediateBreakLimit ? r.firstBreakLimit : (!hasBreakLimit || r.breakLimit),
+        ).map(r => r.value))
         cache.set(playerId, truncated || !results.some(r => r.attacks >= 2) ? null
-          : new Map(results.map(r => [r.key, hasBreakLimit && !r.breakLimit
-              ? -MISSED_BREAK_LIMIT_PENALTY
-              : Math.max(-240, Math.min(0, r.value - best)) +
-              // Attack declarations stop the beam at the real response window.
-              // Value a payable later knockout once, so a nonlethal first attack
-              // can compete with drawing or deploying instead. This remains a
-              // public conditional forecast, with no unknown FLIP settlement.
-              // Yellow only bridges a nonlethal first attack; the ordinary model
-              // already values an immediate knockout. Keep green unchanged.
-              (rewardGreen || (rewardYellow && !r.firstKnockout) ? Math.min(120, r.continuationValue) : 0)])))
+          : new Map(results.map(r => [r.key, hasImmediateBreakLimit
+              ? (r.firstBreakLimit ? Math.max(-240, Math.min(0, r.value - best)) : -MISSED_BREAK_LIMIT_PENALTY)
+              : hasBreakLimit && !r.breakLimit
+                ? -MISSED_BREAK_LIMIT_PENALTY
+                : Math.max(-240, Math.min(0, r.value - best)) +
+                // Attack declarations stop the beam at the real response window.
+                // Value a payable later knockout once, so a nonlethal first attack
+                // can compete with drawing or deploying instead. This remains a
+                // public conditional forecast, with no unknown FLIP settlement.
+                // Yellow only bridges a nonlethal first attack; the ordinary model
+                // already values an immediate knockout. Keep green unchanged.
+                (rewardGreen || (rewardYellow && !r.firstKnockout)
+                  ? Math.min(120, r.continuationValue)
+                  : options.rewardGeneralContinuation && !r.firstKnockout && !(selfBreak >= 7 && hasImmediateKo && !hasBreakLimit)
+                    ? Math.min(80, Math.round(r.continuationValue * 0.6))
+                    : 0)])))
       }
     }
     const amount = cache.get(playerId)?.get(commandKey(command)) ?? 0
