@@ -192,7 +192,7 @@ export const createPublicAttackAllocationForecast = (options: {
           })
           if (truncated) break
         }
-        const hasImmediateBreakLimit = results.some(r => r.firstBreakLimit)
+        const hasImmediateBreakLimit = Boolean(options.rewardGeneralContinuation) && results.some(r => r.firstBreakLimit)
         const hasBreakLimit = results.some(r => r.breakLimit)
         const selfBreak = getBreakAreaLevel(publicState, playerId)
         const hasImmediateKo = results.some(r => r.firstKnockout)

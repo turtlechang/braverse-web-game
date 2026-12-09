@@ -943,11 +943,6 @@ export const evaluateTrapWorth = (
   } else if (wouldBeKilled && preventsKnockout && projectedBreakAfterKo >= 6) {
     score += 20
   }
-  if (wouldBeKilled && preventsKnockout && targetHp >= 2) {
-    score += 15
-  } else if (!wouldBeKilled && targetLevel >= 2 && targetHp >= 3 && targetHp - attackerDamage <= 1) {
-    score += 14
-  }
 
   // 4. effectValueBonus：陷阱效果價值
   for (const effect of trapCard.trap.effects) {

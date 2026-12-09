@@ -723,11 +723,6 @@ export const chooseLv5TurnLookaheadCommand = (
 
   if (!bestCommand && !bestAbility) return null
 
-  const baselineHasUnknownCardGain =
-    maskedBaselineAfter.players[playerId].hand.length > maskedRoot.players[playerId].hand.length ||
-    Boolean(getPendingDecision(maskedBaselineAfter)) ||
-    hasBlockingPending(maskedBaselineAfter)
-
   const oppId = getOpponentId(playerId)
   const isKoAttack = (cmd: PlayerActionCommand | null): boolean => {
     if (!cmd || cmd.kind !== 'attack') return false
@@ -745,7 +740,7 @@ export const chooseLv5TurnLookaheadCommand = (
   const requiredAdvantage = bestAbility
     ? 85
     : baselineIsSpecialAbility
-      ? (baselineHasUnknownCardGain ? 40000 : 60)
+      ? 40000
       : baselineAction === 'attack' && bestCommand?.kind === 'deploy-cookie'
         ? 110
         : baselineAction === 'advance-phase' && isKoAttack(bestCommand)
@@ -773,9 +768,19 @@ export const chooseLv5TurnLookaheadCommand = (
 
   if (!bestCommand) return null
 
-  // If baseline chose a public KO attack, never downgrade it to a non-KO attack
-  // or non-attack unless lookahead proves an immediate public win.
-  if (baselineAction === 'attack' && hasAnyKoAttack && !isKoAttack(bestCommand) && bestScore < 40000) {
+  // Never override a positive-damage attack with a 0-damage attack (e.g. damage immunity).
+  if (baselineAction === 'attack' && bestCommand.kind === 'attack') {
+    const bestDmg = getAttackDamageAgainst(maskedRoot, bestCommand.attackerInstanceId, bestCommand.targetInstanceId)
+    if (bestDmg <= 0) return null
+  }
+  // If a public KO attack is available, never let lookahead downgrade to a non-KO
+  // attack (or downgrade a KO attack to a non-attack) unless it proves a public win.
+  if (
+    hasAnyKoAttack &&
+    !isKoAttack(bestCommand) &&
+    (baselineAction === 'attack' || bestCommand.kind === 'attack') &&
+    bestScore < 40000
+  ) {
     return null
   }
 

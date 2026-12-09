@@ -2316,10 +2316,14 @@ export const handleAiTwoPlyTurnState = (
       // Do not destroy our own support area when we are still ramping (<= 6 supports)
       // just to draw extra cards or trigger non-KO utility skills.
       const supportsLost = beforeView.self.supportArea.length - afterView.self.supportArea.length
-      if (supportsLost > 0 && beforeView.self.supportArea.length <= 6 && removedOpp === 0) {
-        relativeScore -= supportsLost * (beforeView.self.supportArea.length <= 4 ? 48 : 28)
+      const supportsDestroyed = Math.min(
+        supportsLost,
+        Math.max(0, afterView.self.discardPile.length - beforeView.self.discardPile.length),
+      )
+      if (supportsDestroyed > 0 && beforeView.self.supportArea.length <= 6 && removedOpp === 0) {
+        relativeScore -= supportsDestroyed * (beforeView.self.supportArea.length <= 4 ? 48 : 28)
         if (beforeView.self.handCount >= 5) {
-          relativeScore -= supportsLost * 24
+          relativeScore -= supportsDestroyed * 24
         }
       }
     }
