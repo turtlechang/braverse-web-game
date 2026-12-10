@@ -13,6 +13,8 @@
 
 2026-12-04 相依套件安全修補與工具鏈升級：`npm audit` 檢出 23 項 `devDependencies`（含 `cross-spawn`、`shell-quote` Critical 及 `vite`、`undici`、`postcss`、`vitest` 等）與 1 項正式環境 `ws` High 弱點；升級工具鏈與 `ws` 並同步調整 Vite 8.4 Rolldown `codeSplitting` 以維持首頁載入預算。
 
+2026-12-03 匯出最佳化分色路由表 `DEFAULT_COLOR_VALUE_MODELS`（紅／黃／紫／藍採 `DEFAULT_LV5_VALUE_MODEL`，綠／黑維持 `null` 純啟發式上限，零額外模型體積）；新增依公開 `PlayerView` 主色路由的分色 Value Net（`color-value-router.ts`）、84 維藍／黑／綠控制特徵（`encodeBraverseValueState`）、限定藍牌的支援區主力餅乾保留、`pending` 補位 Value Net 評分、ISMCTS 輕量跨回合推進（opt-in `multiTurnRollout`），以及支援純殘差目標與多輪自我對弈的 `scripts/train-ai-value-net.ts --iterations`（PR #138）。
+
 2026-12-02 分離 Value Net（`valueModel`／`valueModelByPlayer`）與 PPO Policy Head（`ppoModel`），新增全階段多色自對弈訓練腳本 `scripts/train-ai-value-net.ts` 與預訓練模型 `DEFAULT_LV5_VALUE_MODEL`（PR #137）。
 
 2026-12-01 首頁載入瘦身與三波架構效能優化（PR #133、PR #134）：切離首頁 `demo`／`test-state-runtime`／`ai`／`tournament` 預載，無損壓縮預編譯 runtime 卡池並消除重複 JSON 匯入，同時補強線上伺服器防護、平行化 CI 分片並模組化拆分核心檔案。
@@ -21,6 +23,7 @@
 
 - **2026-12-04 衛生整理與跨平台清理**：歸檔 `README.md` 歷史長文至 [docs/audit-history/readme-history-2026-10.md](docs/audit-history/readme-history-2026-10.md)；將 `package.json` 6 處 `set VAR=val&&` 腳本改為跨平台 CLI 參數；將 `src/components/battle/PendingDecisionModals.tsx` 重命名為 `PendingDecisionModalHost.tsx` 消除同名衝突。
 - **2026-12-04 相依套件安全修補（PR #136）**：升級 `ws`（`^8.23.1`）、`concurrently`、`eslint`、`typescript-eslint`、`vite`（`^8.4.1`）、`vitest`（`^4.1.12`）與傳遞相依，達成 `npm audit` **0 vulnerabilities**；`vite.config.ts` 設定 Rolldown `codeSplitting` 維持 `Entry JS` 287.68 KiB／`Initial JS` 1,932.23 KiB。
+- **2026-12-03 分色 Value Net 路由（PR #138）**：`DEFAULT_COLOR_VALUE_MODELS` 於 300 場獨立實測（`202640000`–`202640009`／`202640100`–`202640104`）取得總勝率 181/300（60.3%，對基準 `155/300` 淨增 +26 勝）：6 色鏡像對 Lv.4 達 82/120（68.3%，紅 14/20、黃 18/20、綠 13/20、藍 11/20、紫 13/20、黑 13/20）、對 Lv.3 達 69/120（57.5%）、跨色對 Lv.4 為 30/60（50.0%）；定向 Vitest 4 檔／26 項、`eslint` 與 `build` 通過。
 - **2026-12-02 Value Net 葉節點整合（PR #137）**：分離 `valueModel` 與 PPO Policy Head，1,500 場全 75 副牌組自對弈訓練後於獨立 Holdout 6 色 120 場對戰 Lv.4 達 77/120（64.2%）、對戰 Lv.3 達 68/120（56.7%），採 opt-in 保留既有 Lv.5 基線。
 - **2026-12-01 架構與效能優化（PR #133 + PR #134）**：首頁預載 JS 由 ~4,643 KiB 降至 1,934 KiB（-58.3%）；線上伺服器補齊 `/healthz`、`maxPayload`、心跳、房間上限／閒置 TTL、防洩漏與單連線頻率限制；CI 採並行 `quality` + 4 路分片 Vitest；`official-effect-adapter.ts` 與 `battle.ts` 完成第一輪模組化拆分。
 - **卡池與測試現況**：`validate:cards` 涵蓋 99 個正式卡表檔、2,186 種卡號（2,130 張轉換）；線上／本機 AI、牌組編輯器與雙瀏覽器好友房核心流程以 CI 4 路分片 Vitest 與 Playwright Smoke 持續驗證。
@@ -30,7 +33,8 @@
 - **線上多人體驗**：實作線上對戰 **15–30 秒斷線重連寬限期**（伺服器簽發 `reconnectToken` 與斷線保留計時器，用戶端自動重連同步盤面）。
 - **首頁進階效能**：將 `BattleScreen`／`EffectPanel` 從 `src/App.tsx` 靜態匯入改為 `React.lazy()` 懶載入，讓主選單首屏不預載戰場元件與樣式。
 - **持續模組化**：按領域拆分 `src/game/effects/execute.ts`、`src/game/commands.ts`、`src/components/modals/GameModals.tsx` 與 `src/cards/effect-adapter/exact-starter-effects.ts`，並收斂 `scripts/` 一次性系列驗證腳本。
-- **部署與 AI 持續驗證**：確認部署環境 Chromium 驗證與全新獨立種子對局回歸表現。
+- **AI 權重與跨色驗證**：依各色最佳權重（紅／黃／紫／藍採 `DEFAULT_LV5_VALUE_MODEL`，綠／黑維持純啟發式上限）持續整合測試並驗證跨色對局與全新獨立種子回歸表現。
+- **部署與瀏覽器驗證**：確認部署環境 Chromium 驗證穩定通過。
 
 ## 開發指令
 
@@ -108,6 +112,7 @@ npm run cards:analyze:bs3-candidate
 | --- | --- |
 | 2026-12-04 | 歸檔 `README.md` 歷史紀錄至 `docs/audit-history/`、改寫 `package.json` 6 處 Windows-only 腳本為跨平台 CLI 參數，並將 `battle/PendingDecisionModals.tsx` 重命名為 `PendingDecisionModalHost.tsx` 消除同名衝突。 |
 | 2026-12-04 | 修復 `npm audit` 全數 24 項相依弱點（含 23 項 `devDependencies` 與正式環境 `ws`），升級工具鏈並於 `vite.config.ts` 設定 Rolldown `codeSplitting` 維持首頁載入預算，另清理 `package.json` 縮排（PR #136）。 |
+| 2026-12-03 | 新增分色 Value Net 路由（`color-value-router.ts`）、`DEFAULT_COLOR_VALUE_MODELS`（300 配對實測 181/300＝60.3%，對 Lv.4 達 82/120＝68.3%）、84 維藍／黑／綠控制特徵、藍牌支援主力餅乾保留、`pending` 補位 Value Net 評分、opt-in `multiTurnRollout` 與多輪殘差自我對弈訓練；定向 Vitest 4 檔／26 項、lint、build 通過（PR #138）。 |
 | 2026-12-02 | 分離 `valueModel` 與 PPO Policy Head，新增全階段多色自對弈訓練腳本 `scripts/train-ai-value-net.ts` 與預訓練 `DEFAULT_LV5_VALUE_MODEL`（PR #137）。 |
 | 2026-12-01 | 三波架構與效能優化（PR #133）＋首頁再瘦身（PR #134）：動態切離首頁 demo／AI／tournament 預載、無損壓縮預編譯 runtime 卡池並消除重複 JSON 匯入（首頁預載 JS 降至 1,934 KiB）、收緊 bundle 檢查、瘦身 `AGENTS.md`、補強線上伺服器防護、CI 並行分片與模組化拆分核心檔案。 |
 | 2026-10-18 | PR #125 後續修正社群起始牌組名稱／EXTRA 遺漏與 BS12 預設牌組 storage 寫入例外；45 項定向回歸及完整 Vitest 1,067 檔／21,302 項、typecheck、lint、build 通過。 |

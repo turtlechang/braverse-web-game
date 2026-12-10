@@ -263,6 +263,16 @@ const chooseAttackEffectTargets = (
     const minimum = effect.optional ? 0 : effect.amount
     const maximum = effect.anyNumber ? candidates.length : effect.amount
     if (candidates.length < minimum) return []
+    // Do not optionally bounce our own support cards when we are still ramping
+    // (<= 5 supports) and already hold a healthy hand (>= 5 cards).
+    if (
+      effect.optional &&
+      (effect.side === undefined || effect.side === 'self') &&
+      state.players[playerId].supportArea.length <= 5 &&
+      state.players[playerId].hand.length >= 5
+    ) {
+      return []
+    }
     const candidateIds = candidates.map((card) => card.instanceId)
     return universal?.enabled
       ? universal.selectEffectTargetIds(effect, candidateIds, maximum)
@@ -317,8 +327,14 @@ const chooseAttackEffectTargets = (
  */
 const EFFECT_VALUE_MAP: Record<string, number> = {
   'prevent-knockout': 30,
+  'prevent-damage': 25,
+  'modify-damage-received': 25,
+  'make-faint': 30,
+  'opponent-battle-to-trash': 30,
   'redirect-attack': 25,
+  'return-to-hand': 22,
   'modify-attack': 20,
+  'choose-one': 20,
   'damage': 15,
   'field-to-trash': 15,
   'gain-hp': 10,
@@ -921,9 +937,10 @@ export const evaluateTrapWorth = (
   const myBreakLevel = state.players[playerId].breakArea.reduce(
     (sum, c) => sum + c.level, 0,
   )
-  if (wouldBeKilled && preventsKnockout && myBreakLevel >= 8) {
+  const projectedBreakAfterKo = myBreakLevel + targetLevel
+  if (wouldBeKilled && preventsKnockout && projectedBreakAfterKo >= 8) {
     score += 40
-  } else if (wouldBeKilled && preventsKnockout && myBreakLevel >= 6) {
+  } else if (wouldBeKilled && preventsKnockout && projectedBreakAfterKo >= 6) {
     score += 20
   }
 
@@ -949,15 +966,19 @@ export const evaluateTrapWorth = (
   const trashCost = trapCard.trap.cost.trashBattleCookie?.count ?? 0
   score -= trashCost * 20
 
-  // Losing the last Cookie is terminal when there is no replacement in hand.
-  // Apply this safeguard after all conservation penalties so low printed
+  // Losing the last Cookie is terminal when there is no replacement in hand,
+  // and letting Break reach 10 is an immediate game loss.
+  // Apply these safeguards after all conservation penalties so low printed
   // level/HP cannot make a playable saving trap fall below the skip threshold.
   if (
     rescueTargets &&
-    state.players[playerId].battleArea.length === 1 &&
-    getReplacementCandidates(state, playerId).length === 0
+    (
+      projectedBreakAfterKo >= 10 ||
+      (state.players[playerId].battleArea.length === 1 &&
+        getReplacementCandidates(state, playerId).length === 0)
+    )
   ) {
-    score = Math.max(score, TRAP_SKIP_THRESHOLD + 1)
+    score = Math.max(score, TRAP_SKIP_THRESHOLD + 20)
   }
 
   return score
@@ -1024,6 +1045,19 @@ export const evaluateBlockWorth = (
   const blockerWouldDie = blocker.hpCards.length <= redirectedDamage
 
   let score = 0
+
+  const myBreakLevel = state.players[playerId].breakArea.reduce(
+    (sum, c) => sum + c.level, 0,
+  )
+  const originalLevel = getCookieEffectiveLevel(originalTarget)
+  const blockerLevel = getCookieEffectiveLevel(blocker)
+  const originalLosesGame = originalWouldDie && myBreakLevel + originalLevel >= 10
+  const blockerLosesGame = blockerWouldDie && myBreakLevel + blockerLevel >= 10
+  if (originalLosesGame && !blockerLosesGame) {
+    score += 500
+  } else if (blockerLosesGame && !originalLosesGame) {
+    score -= 500
+  }
 
   // 1. preventedTargetLoss：原目標本來會死，擋下來就是救到這份價值
   if (originalWouldDie) {
@@ -1662,7 +1696,17 @@ export const handleAiPendingBattle = (
       const standaloneDamageValue = bestCandidate?.trap
         ? getTrapDamageTradeValue(state, playerId, bestCandidate)
         : 0
-      const skipThreshold = standaloneDamageValue > 0 ? 0 : TRAP_SKIP_THRESHOLD
+      const defenderForThreshold = state.players[battle.defenderPlayerId].battleArea.find(
+        (c) => c.card.instanceId === battle.targetInstanceId,
+      )
+      const incomingDmgForThreshold = defenderForThreshold
+        ? getAttackDamageAgainst(state, battle.attackerInstanceId, battle.targetInstanceId)
+        : 0
+      const isLethalIncoming = Boolean(
+        defenderForThreshold && incomingDmgForThreshold >= defenderForThreshold.hpCards.length,
+      )
+      const baseSkipThreshold = level === 5 && isLethalIncoming ? 35 : TRAP_SKIP_THRESHOLD
+      const skipThreshold = standaloneDamageValue > 0 ? 0 : baseSkipThreshold
       const defenderForConservation = level === 5 && bestCandidate?.trap && standaloneDamageValue === 0
         ? state.players[battle.defenderPlayerId].battleArea.find(
             (c) => c.card.instanceId === battle.targetInstanceId,

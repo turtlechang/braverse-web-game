@@ -849,6 +849,10 @@ export function OnlineBattleView({
         selectedTrashToDeckBottomIds={pending.selectedDraftTrashToDeckBottomIds}
         onToggleTrashToDeckBottom={pending.toggleDraftTrashToDeckBottom}
         trashToDeckBottomCost={pending.draftTrashToDeckBottomCost}
+        trashToDeckCandidates={pending.draftTrashToDeckCandidates}
+        selectedTrashToDeckIds={pending.selectedDraftTrashToDeckIds}
+        onToggleTrashToDeck={pending.toggleDraftTrashToDeck}
+        trashToDeckCost={pending.draftTrashToDeckCost}
         showTargetSelection={!pending.draftRequiresPaymentBeforeTargets}
         showCancelSkill={pending.abilityCostDraft?.trigger === 'activate'}
         onCancel={pending.cancelAbilityCostDraft}

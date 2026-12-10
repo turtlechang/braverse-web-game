@@ -1196,6 +1196,7 @@ export interface DrawEffect {
   amount: number
   side?: 'self' | 'opponent'
   condition?: EffectCondition
+  thenEffects?: CardEffect[]
 }
 
 export interface DrawUpToEffect {

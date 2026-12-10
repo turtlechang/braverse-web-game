@@ -111,6 +111,11 @@ import { isRuleEnabled } from './ai/rule-profiles'
 import { chooseBraversePpoCommand, validateBraversePpoModel } from './ai/strategy/ppo-braverse'
 import { chooseBraverseSearchCommand } from './ai/strategy/braverse-search'
 import {
+  chooseLv5TurnLookaheadCommand,
+  type Lv5LookaheadAbilityCandidate,
+} from './ai/strategy/lv5-turn-lookahead'
+import { getActivatableSkillSources } from './skills'
+import {
   DEFAULT_LV5_TOURNAMENT_EXPERIENCE_PROFILE,
 } from './ai/strategy/tournament-experience'
 
@@ -2041,6 +2046,7 @@ const handleAiAdvancedSearchStep = (
     preferredRootCommandKind,
     regretStore: options.mccfrRegretStore,
     valueModel: resolveTrainedValueModel(options),
+    valueModels: options.valueModel === null ? undefined : options.valueModels,
     now: options.searchNow,
   })
   if (selection.trace.reason === 'baseline-feature-selected' && selection.command) {
@@ -2111,20 +2117,120 @@ const advancedSearchSkipTrace = (algorithm: NonNullable<AiStepOptions['advancedS
 
 const chooseLv5TurnDecision = (state: GameState, playerId: PlayerId, options: AiStepOptions): AiDecision => {
   const baseline = handleAiTwoPlyTurnState(state, playerId, aiTurnStrategy)
+  const lookahead = chooseLv5TurnLookaheadCommand(
+    state,
+    playerId,
+    baseline.state,
+    baseline.action,
+    aiTurnStrategy.shuffleSeed ?? (options.seed ?? 1),
+    {
+      getMaskedAbilityCandidates: (maskedRoot) => {
+        const list: Lv5LookaheadAbilityCandidate[] = []
+        for (const source of getActivatableSkillSources(maskedRoot.players[playerId])) {
+          try {
+            const resolved = aiTurnStrategy.resolveSkill(maskedRoot, playerId, source, 'activate')
+            if (resolved && resolved.state !== maskedRoot) {
+              const sourceId = source.card.instanceId
+              list.push({
+                action: 'activate-skill',
+                description: resolved.description,
+                maskedAfterState: resolved.state,
+                applyToRealState: () => {
+                  const realSource = state.players[playerId].battleArea.find(
+                    (c) => c.card.instanceId === sourceId,
+                  )
+                  return realSource
+                    ? aiTurnStrategy.resolveSkill(state, playerId, realSource, 'activate')?.state ?? null
+                    : null
+                },
+              })
+            }
+          } catch {
+            // skip invalid masked skill
+          }
+        }
+        for (const card of maskedRoot.players[playerId].hand) {
+          if (card.type !== 'item') continue
+          try {
+            const resolved = aiTurnStrategy.resolveCardAbility(maskedRoot, playerId, card)
+            if (resolved && resolved.state !== maskedRoot) {
+              const cardId = card.instanceId
+              list.push({
+                action: 'play-item',
+                description: resolved.description,
+                maskedAfterState: resolved.state,
+                applyToRealState: () => {
+                  const realCard = state.players[playerId].hand.find(
+                    (c) => c.instanceId === cardId,
+                  )
+                  return realCard
+                    ? aiTurnStrategy.resolveCardAbility(state, playerId, realCard)?.state ?? null
+                    : null
+                },
+              })
+            }
+          } catch {
+            // skip invalid masked item
+          }
+        }
+        return list
+      },
+    },
+  )
+  let refinedBaseline = baseline
+  if (lookahead?.ability) {
+    try {
+      const nextState = lookahead.ability.applyToRealState()
+      if (nextState && nextState !== state) {
+        refinedBaseline = {
+          state: nextState,
+          action: lookahead.ability.action,
+          description: lookahead.ability.description,
+          reason: {
+            level: 5,
+            chosenCommandKind: lookahead.ability.action,
+          },
+        }
+      }
+    } catch {
+      // Keep baseline if rule-layer validation rejects lookahead ability.
+    }
+  } else if (lookahead?.command) {
+    try {
+      const commandToApply: PlayerActionCommand = lookahead.command.kind === 'attack'
+        ? { ...lookahead.command, kind: 'declare-attack' }
+        : lookahead.command
+      const nextState = applyGameCommand(state, commandToApply, { shuffleSeed: aiTurnStrategy.shuffleSeed })
+      if (nextState !== state) {
+        refinedBaseline = {
+          state: nextState,
+          action: commandActionTypes[lookahead.command.kind],
+          description: describeCommand(state, playerId, lookahead.command),
+          reason: {
+            ...scoreAppliedSearchCommand(state, nextState, lookahead.command, aiTurnStrategy),
+            level: 5,
+          },
+        }
+      }
+    } catch {
+      // Keep baseline if rule-layer validation rejects lookahead command.
+    }
+  }
   const activeAdvancedSearch = options.advancedSearch === undefined ? DEFAULT_LV5_MCTS_MINIMAX_OPTIONS : options.advancedSearch
-  const result = activeAdvancedSearch && SEARCHABLE_LV5_ACTIONS.has(baseline.action) &&
-    (activeAdvancedSearch.rootActions?.includes(baseline.action) ?? true)
+  const skipDefaultIsmcts = Boolean(lookahead) && options.advancedSearch === undefined
+  const result = !skipDefaultIsmcts && activeAdvancedSearch && SEARCHABLE_LV5_ACTIONS.has(refinedBaseline.action) &&
+    (activeAdvancedSearch.rootActions?.includes(refinedBaseline.action) ?? true)
     ? handleAiAdvancedSearchStep(state, playerId, { ...options, advancedSearch: activeAdvancedSearch },
-      baselineRootCommand(state, baseline, playerId), baseline.reason?.chosenCommandKind)
+      baselineRootCommand(state, refinedBaseline, playerId), refinedBaseline.reason?.chosenCommandKind)
     : null
   const decision: AiDecision = result?.decision ?? (activeAdvancedSearch ? {
-    ...baseline,
+    ...refinedBaseline,
     reason: {
-      ...baseline.reason,
+      ...refinedBaseline.reason,
       level: 5,
       advancedSearchTrace: result?.trace ?? advancedSearchSkipTrace(activeAdvancedSearch.algorithm),
     },
-  } : baseline)
+  } : refinedBaseline)
   return options.ppoModel
     ? handleAiPpoRefinementStep(state, playerId, options, decision) ?? decision
     : decision
@@ -2168,6 +2274,8 @@ export const takeAiStep = (
     aiTurnStrategy.searchNow = options.searchNow
     aiTurnStrategy.strategyMemory = providedMemory
     aiTurnStrategy.valueModel = resolveTrainedValueModel(options)
+    aiTurnStrategy.valueModels =
+      options.valueModel === null ? undefined : options.valueModels
 
     const turnHandler =
       level === 1
@@ -2333,6 +2441,7 @@ export const simulateAiMatch = (
       experienceProfile,
       searchNow: options.searchNow,
       valueModel: options.valueModelByPlayer?.[controller],
+      valueModels: options.valueModelsByPlayer?.[controller],
       attackTempoPenalty: options.attackTempoPenaltyByPlayer?.[controller],
       nextTurnBreakThreat: options.nextTurnBreakThreatByPlayer?.[controller],
     })
