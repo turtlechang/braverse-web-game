@@ -138,10 +138,6 @@ const extractEffect = (
   const start = result.length
   switch (effect.kind) {
     case 'hand-to-trash-trigger':
-      if (!options.opponentMillControl) {
-        addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'unsupported', { supported: false })
-        break
-      }
       // These payloads require the named Cookie's effect to discard this card.
       // Neither an ordinary activation nor discarding it as a cost triggers it.
       effect.effects.forEach((child, index) => extractEffect(result, card, cardIndex,
@@ -156,14 +152,10 @@ const extractEffect = (
     case 'prevent-refresh-cookie-break':
     case 'refresh-cookie-break-count':
     case 'require-item-activate-discard-hand':
-      if (options.opponentMillControl) {
-        addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'control', {
-          target: { side: effect.kind === 'prevent-refresh-cookie-break' ? 'self' : 'opponent' },
-          tags: effect.kind === 'require-item-activate-discard-hand' ? ['opponent-hand'] : ['break-race'],
-        })
-      } else {
-        addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'unsupported', { supported: false })
-      }
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'control', {
+        target: { side: effect.kind === 'prevent-refresh-cookie-break' ? 'self' : 'opponent' },
+        tags: effect.kind === 'require-item-activate-discard-hand' ? ['opponent-hand'] : ['break-race'],
+      })
       break
     case 'damage':
     case 'split-damage':
@@ -318,8 +310,34 @@ const extractEffect = (
       })
       break
     case 'require-cookie-activate-discard-hand':
+    case 'require-cookie-attack-discard-hand':
       addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'control', {
         tags: effect.target.side === 'opponent' ? ['opponent-board', 'opponent-hand'] : ['battle'],
+      })
+      break
+    case 'require-opponent-attack-discard-hand':
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'control', {
+        target: { side: 'opponent' },
+        tags: ['opponent-board', 'opponent-hand'],
+      })
+      break
+    case 'activate-extra-deck-attack':
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'damage', {
+        tags: ['battle'],
+        certainty: 'conditional',
+      })
+      break
+    case 'activate-extra-deck-skill':
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'control', {
+        tags: ['battle'],
+        certainty: 'conditional',
+      })
+      break
+    case 'play-extra-deck-cookie':
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'deploy', {
+        destinationZone: 'battle',
+        tags: ['battle'],
+        certainty: 'conditional',
       })
       break
     case 'equipped-to-hp':
@@ -338,6 +356,12 @@ const extractEffect = (
       break
     case 'prevent-cookie-active-next-phase':
       addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'rest', {
+        tags: ['active-rest'],
+      })
+      break
+    case 'prevent-source-active-phase':
+      addEvidence(result, card, cardIndex, effectSource, effect, effectPath, 'rest', {
+        target: { side: 'self' },
         tags: ['active-rest'],
       })
       break

@@ -921,36 +921,50 @@ export const handleAiPendingDecision = (
             discardHandAmount,
           )
         : discardHandCandidateIds.slice(0, discardHandAmount)
-      const decision = withPendingReason({
-        state: applyGameCommand(state, {
-          kind: 'resolve-optional-cost-attack',
-          playerId,
-          action: 'pay',
-          discardCardIds,
-          targetIds,
-          paymentIds: paymentIds ?? [],
-          supportToHandIds,
-          supportToTrashIds,
-          hpToTrashIds,
-          positionCostTargetIds,
-          cookieToBreakAreaIds,
-          trashToDeckIds,
-          hpToHandIds,
-        }),
-        action: 'resolve-optional-cost-attack',
-        description: isAbilityResolution
-          ? `${state.players[playerId].name}支付技能 Then 代價。`
-          : `${state.players[playerId].name}支付攻擊後續效果代價。`,
-      }, 'payment', pendingDecision.sourceInstanceId, targetedEffect)
-      return optionalDefense
-        ? {
-            ...decision,
-            reason: {
-              ...(decision.reason ?? { level: options.level ?? 2 }),
-              optionalCostDefense: optionalDefense,
-            },
-          }
-        : decision
+      const payCommand = {
+        kind: 'resolve-optional-cost-attack' as const,
+        playerId,
+        action: 'pay' as const,
+        discardCardIds,
+        targetIds,
+        paymentIds: paymentIds ?? [],
+        supportToHandIds,
+        supportToTrashIds,
+        hpToTrashIds,
+        positionCostTargetIds,
+        cookieToBreakAreaIds,
+        trashToDeckIds,
+        hpToHandIds,
+      }
+      const wouldSelfLose = options.level === 5 && (() => {
+        try {
+          const preview = applyGameCommand(
+            maskGameStateForViewer({ ...state, commandLog: undefined }, playerId),
+            payCommand,
+          )
+          return preview.status === 'finished' && preview.result?.winnerId !== playerId
+        } catch {
+          return false
+        }
+      })()
+      if (!wouldSelfLose) {
+        const decision = withPendingReason({
+          state: applyGameCommand(state, payCommand),
+          action: 'resolve-optional-cost-attack',
+          description: isAbilityResolution
+            ? `${state.players[playerId].name}支付技能 Then 代價。`
+            : `${state.players[playerId].name}支付攻擊後續效果代價。`,
+        }, 'payment', pendingDecision.sourceInstanceId, targetedEffect)
+        return optionalDefense
+          ? {
+              ...decision,
+              reason: {
+                ...(decision.reason ?? { level: options.level ?? 2 }),
+                optionalCostDefense: optionalDefense,
+              },
+            }
+          : decision
+      }
     }
     const decision = withPendingReason({
       state: applyGameCommand(state, {

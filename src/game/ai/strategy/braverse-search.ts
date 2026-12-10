@@ -1,5 +1,8 @@
 import { applyGameCommand, getPendingDecision, type PlayerActionCommand } from '../../commands'
+import { getActingPlayerId } from '../../controller'
 import { validateCustomDeckDefinition } from '../../custom-deck'
+import { handleAiPendingBattle } from '../battle-handler'
+import { handleAiPendingDecision } from '../pending-handler'
 import { getLegalTurnCommands } from '../../legal-actions'
 import { hasBlockingPending } from '../../pending'
 import { createPlayerView, type PlayerSideView, type PlayerView } from '../../player-view'
@@ -28,6 +31,7 @@ import { getAttackEnergyCost, getEnergyCostTotal, getRemainingEnergyCost } from 
 import { getSupportsAfterNextActive } from '../next-active-pressure'
 import { evaluatePlayerView } from './state-evaluation'
 import { evaluateBraversePpoValue } from './ppo-braverse'
+import { selectColorRoutedValueModel, type ColorValueModels } from './color-value-router'
 import type { MaskedPpoModel } from './ppo'
 import { expireInspectedTopKnowledge } from './inspected-top-knowledge'
 import { getKnownDeckFacts, type KnowledgeState } from './knowledge-state'
@@ -67,6 +71,9 @@ export interface BraverseSearchOptions {
   knowledgeState?: KnowledgeState
   regretStore?: MccfrRegretStore<PlayerId>
   valueModel?: MaskedPpoModel
+  valueModels?: ColorValueModels
+  /** Opt-in lightweight level-2 pending/battle resolution inside rollouts. */
+  multiTurnRollout?: boolean
   now?: () => number
 }
 
@@ -982,6 +989,8 @@ export const createBraverseSearchModel = (
   restrictRootCommandKind = false,
   openingAttackReadiness = false,
   valueModel?: MaskedPpoModel,
+  valueModels?: ColorValueModels,
+  multiTurnRollout = false,
 ): BraverseSearchModel => {
   const rootActions = rootObservation && restrictRootCommandKind && preferredRootCommandKind
     ? rootObservation.legalActions.filter((action) => action.kind === preferredRootCommandKind)
@@ -1053,9 +1062,38 @@ export const createBraverseSearchModel = (
         state.players['player-one'].deck.map((card) => card.instanceId),
         state.players['player-two'].deck.map((card) => card.instanceId),
       ]))
-      return applyGameCommand(state, command, {
+      let nextState = applyGameCommand(state, command, {
         shuffleSeed: transitionSeed,
       })
+      if (!multiTurnRollout) return nextState
+      for (let subStep = 0; subStep < 6 && nextState.status === 'playing'; subStep += 1) {
+        const hasPending = Boolean(getPendingDecision(nextState)) ||
+          hasBlockingPending(nextState) ||
+          Boolean(nextState.pendingEndOfTurnEffects?.length)
+        if (!hasPending) {
+          if (nextState.phase === 'active' || nextState.phase === 'draw' || nextState.phase === 'end') {
+            const legal = getLegalTurnCommands(nextState, nextState.activePlayerId)
+            if (legal.length === 1 && legal[0].kind === 'advance-phase') {
+              const advanced = applyGameCommand(nextState, legal[0], {
+                shuffleSeed: transitionSeed + subStep + 1,
+              })
+              if (advanced !== nextState) {
+                nextState = advanced
+                continue
+              }
+            }
+          }
+          break
+        }
+        const actor = getActingPlayerId(nextState)
+        const resolved = handleAiPendingDecision(nextState, actor, {
+          level: 2,
+          shuffleSeed: transitionSeed + subStep + 1,
+        }) ?? handleAiPendingBattle(nextState, actor, 2, undefined, transitionSeed + subStep + 1)
+        if (!resolved || resolved.state === nextState) break
+        nextState = resolved.state
+      }
+      return nextState
     },
     isTerminal: (state) => state.status !== 'playing' ||
       Boolean(getPendingDecision(state)) || hasBlockingPending(state) ||
@@ -1093,8 +1131,10 @@ export const createBraverseSearchModel = (
         : 0
       const minimaxTactics = view.status === 'playing' ? scoreLv5PublicBoardTactics(view) : 0
       const heuristicValue = Math.tanh((evaluatePlayerView(view) + minimaxTactics + pendingAttackValue + attackReadiness) / 500)
-      if (!valueModel || view.status !== 'playing') return heuristicValue
-      const learnedValue = Math.tanh(evaluateBraversePpoValue(view, valueModel))
+      if (view.status !== 'playing') return heuristicValue
+      const activeValueModel = selectColorRoutedValueModel(view, valueModels, valueModel)
+      if (!activeValueModel) return heuristicValue
+      const learnedValue = Math.tanh(evaluateBraversePpoValue(view, activeValueModel))
       return 0.25 * learnedValue + 0.75 * heuristicValue
     },
   }
@@ -1206,6 +1246,8 @@ export const chooseBraverseSearchCommand = (
     restrictKind,
     pairedConfirmation && options.openingAttackReadiness && !uncertainOpeningDefense,
     options.valueModel,
+    options.valueModels,
+    options.multiTurnRollout,
   )
   // The budget measures tree search after the root observation and legal mask exist.
   const searchStartedAt = now()

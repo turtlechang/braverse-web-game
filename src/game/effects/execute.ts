@@ -415,7 +415,17 @@ const executeCardEffectCore = (
     if (
       updatedState.players[targetPlayerId].deck.length > 0
     ) {
-      return updatedState
+      let chainedState = updatedState
+      for (const thenEffect of effect.thenEffects ?? []) {
+        chainedState = executeCardEffect(
+          chainedState,
+          context,
+          thenEffect,
+          [],
+          shuffle,
+        )
+      }
+      return chainedState
     }
 
     if (

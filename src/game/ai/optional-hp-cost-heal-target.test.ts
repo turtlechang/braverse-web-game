@@ -319,14 +319,60 @@ describe('AI optional HP cost chooses a recipient that exists after payment', ()
     let state = createCustomDeckMatch(originalSeed,
       originalRecipe(yellow, 'yellow', yellowSnapshot.retrievedAt),
       originalRecipe(red, 'red', redSnapshot.retrievedAt), 'player-two')
-    const memories: Partial<Record<PlayerId, AiStrategyMemory>> = {}
-    for (let index = 0; index < 27; index++) {
-      const actor = getActingPlayerId(state)
-      const decision = choose(state, actor, 5, originalSeed, memories[actor])
-      expect(decision.error, `Original seed action ${index + 1}: ${decision.description}`).toBeUndefined()
-      expect(decision.state).not.toBe(state)
-      if (decision.reason?.strategyMemory) memories[actor] = decision.reason.strategyMemory
-      state = decision.state
+    // Replay the exact original 27-command 1239-vs-1295 seed 211203400 trajectory
+    // up to the Turn 4 Pavlova optional-HP-cost boundary so early-turn Lv.5
+    // support-selection improvements do not drift away from the tested boundary.
+    const originalBoundaryCommands: Parameters<typeof applyGameCommand>[1][] = [
+      { kind: 'advance-phase', playerId: 'player-two' },
+      { kind: 'place-support', playerId: 'player-two', instanceId: 'player-two-BS3-006-4' },
+      { kind: 'advance-phase', playerId: 'player-two' },
+      { kind: 'deploy-cookie', playerId: 'player-two', instanceId: 'player-two-BS3-009-2' },
+      {
+        kind: 'activate-skill', playerId: 'player-two', sourceInstanceId: 'player-two-BS3-009-2',
+        trigger: 'on-play', paymentIds: ['player-two-BS3-006-4'], costSupportToTrashIds: [],
+        supportToHandIds: [], discardHandIds: ['player-two-BS3-019-3'], hpToTrashTargetIds: [],
+        trashBattleCookieIds: [], battleToHandIds: [], trashToDeckBottomIds: [], trashToDeckIds: [],
+        effectTargets: [['player-one-BS10-047-3']], trashCookieToBreakAreaIds: [],
+        handToBreakAreaIds: [], chooseOneModes: [],
+      },
+      { kind: 'advance-phase', playerId: 'player-two' },
+      { kind: 'advance-phase', playerId: 'player-two' },
+      { kind: 'advance-phase', playerId: 'player-one' },
+      { kind: 'advance-phase', playerId: 'player-one' },
+      { kind: 'place-support', playerId: 'player-one', instanceId: 'player-one-BS1-040-3' },
+      { kind: 'advance-phase', playerId: 'player-one' },
+      { kind: 'advance-phase', playerId: 'player-one' },
+      { kind: 'advance-phase', playerId: 'player-one' },
+      { kind: 'advance-phase', playerId: 'player-two' },
+      { kind: 'advance-phase', playerId: 'player-two' },
+      { kind: 'place-support', playerId: 'player-two', instanceId: 'player-two-BS1-012-1' },
+      { kind: 'advance-phase', playerId: 'player-two' },
+      { kind: 'advance-phase', playerId: 'player-two' },
+      { kind: 'advance-phase', playerId: 'player-two' },
+      { kind: 'advance-phase', playerId: 'player-one' },
+      { kind: 'advance-phase', playerId: 'player-one' },
+      { kind: 'place-support', playerId: 'player-one', instanceId: 'player-one-BS10-033-4' },
+      { kind: 'advance-phase', playerId: 'player-one' },
+      {
+        kind: 'declare-attack', playerId: 'player-one',
+        attackerInstanceId: 'player-one-BS10-047-3', targetInstanceId: 'player-two-BS3-009-2',
+        supportPaymentIds: ['player-one-BS1-040-3', 'player-one-BS10-033-4'],
+      },
+      {
+        kind: 'play-trap', playerId: 'player-two', trapInstanceId: 'player-two-ST1-020-3',
+        costOptionIndex: 0, paymentIds: ['player-two-BS3-006-4'],
+        targetIds: ['player-one-BS10-047-3'], selfTargetIds: [], supportTrashIds: [],
+        supportToHandIds: [], handToSupportIds: [], discardHandIds: [], handToBreakIds: [],
+        positionCostTargetIds: [], trashBattleCookieIds: [], trashCookieToBreakAreaIds: [],
+        trashToDeckIds: [],
+      },
+      { kind: 'resolve-next-damage', playerId: 'player-two' },
+      { kind: 'resolve-attack-effect', playerId: 'player-one', targetIds: [] },
+    ]
+    for (let index = 0; index < originalBoundaryCommands.length; index++) {
+      const next = applyGameCommand(state, originalBoundaryCommands[index]!, { shuffleSeed: originalSeed })
+      expect(next, `Original seed replay step ${index + 1}`).not.toBe(state)
+      state = next
     }
     const actor = getActingPlayerId(state)
     expect(actor).toBe('player-one')
@@ -339,6 +385,6 @@ describe('AI optional HP cost chooses a recipient that exists after payment', ()
       id: 'BS10-047', name: 'Pavlova Cookie', level: 1, hp: 2, attack: 2,
     })
     expect(state.players[actor].battleArea[0]?.hpCards).toHaveLength(1)
-    expectSafeSkip(state, actor, 'player-one-BS10-047-3', 5, originalSeed, memories[actor])
+    expectSafeSkip(state, actor, 'player-one-BS10-047-3', 5, originalSeed)
   }, 30000)
 })

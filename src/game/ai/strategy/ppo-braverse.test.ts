@@ -7,9 +7,11 @@ import {
   BRAVERSE_PPO_ACTION_FEATURE_COUNT,
   BRAVERSE_PPO_FEATURE_VERSION,
   BRAVERSE_PPO_STATE_FEATURE_COUNT,
+  BRAVERSE_VALUE_STATE_FEATURE_COUNT,
   chooseBraversePpoCommand,
   encodeBraversePpoAction,
   encodeBraversePpoState,
+  encodeBraverseValueState,
   evaluateBraversePpoValue,
   validateBraversePpoModel,
 } from './ppo-braverse'
@@ -182,5 +184,18 @@ describe('Braverse PPO observation adapter', () => {
       recordPpoTrace: true,
     })
     expect(valueOnlyStep.reason?.ppoTrace).toBeUndefined()
+
+    const valueFeatures = encodeBraverseValueState(view)
+    expect(valueFeatures).toHaveLength(BRAVERSE_VALUE_STATE_FEATURE_COUNT)
+    const richModel = {
+      ...createMaskedPpoModel(
+        BRAVERSE_VALUE_STATE_FEATURE_COUNT,
+        BRAVERSE_PPO_ACTION_FEATURE_COUNT,
+        8,
+        29,
+      ),
+      updates: 1,
+    }
+    expect(Number.isFinite(evaluateBraversePpoValue(view, richModel))).toBe(true)
   })
 })

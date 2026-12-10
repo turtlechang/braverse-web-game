@@ -90,6 +90,12 @@ const hasDefensiveParityNeed = (
   )
   const pressureGap = opponentAttack - ownAttack
   const isBlocker = card.skill?.trigger === 'block'
+  const canPayAttack = card.attack > 0 &&
+    selectEnergyPayment(getAttackEnergyCostForPlayer(state, playerId, card), player.supportArea) !== null
+  const cookieCountInHand = player.hand.filter((candidate) => candidate.type === 'cookie').length
+  if (cookieCountInHand >= 2 && (isBlocker || card.hp >= 3 || (card.attack >= 2 && canPayAttack))) {
+    return true
+  }
   return (pressureGap >= 2 || ownHp <= 2) && (isBlocker || card.hp >= 4)
 }
 
@@ -118,10 +124,11 @@ export const assessLv5Deployment = (
     return { penalty: 0, reason: 'public-readying-payoff' }
   }
   if (hasMeaningfulOnPlay(card)) {
-    return { penalty: -36, reason: 'meaningful-on-play' }
+    const cookieCountInHand = player.hand.filter((candidate) => candidate.type === 'cookie').length
+    return { penalty: cookieCountInHand >= 2 ? -12 : -36, reason: 'meaningful-on-play' }
   }
   if (hasDefensiveParityNeed(state, playerId, card)) {
-    return { penalty: -48, reason: 'defensive-parity' }
+    return { penalty: 0, reason: 'defensive-parity' }
   }
 
   // Consuming the last Cookie in hand is especially costly: it removes the

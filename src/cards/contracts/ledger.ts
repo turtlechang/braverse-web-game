@@ -2040,7 +2040,11 @@ const hasLegacyStructuralEvidence = (
   const sourceEffects = runtimeEffectsForSource(evidence, source)
   const hasOrderedCompositeEffect = sourceEffects.some((effect) =>
     effect.kind === 'discard-hand-then-draw-same' ||
+    effect.kind === 'hand-to-deck-and-draw' ||
     effect.kind === 'rest-support-and-damage' ||
+    (effect.kind === 'modify-attack' &&
+      Boolean(effect.thenDrawUpToIfTargetRemainingHp)) ||
+    (effect.kind === 'choose-one' && effect.modes.length >= 2) ||
     (effect.kind === 'inspect-deck' &&
       effect.restDestination === 'trash' &&
       effect.lookCount > 0 &&

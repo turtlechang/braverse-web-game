@@ -6,6 +6,8 @@ import { forecastPublicAttackAftereffectValue } from './optional-attack-aftereff
 import { previewMandatoryExtraPlay, previewMandatoryExtraState } from './mandatory-extra-preview'
 import { improvesPublicExtraSurvival } from './strategy/extra-survival-exchange'
 import { scoreNextTurnBreakThreat } from './strategy/next-turn-break-threat'
+import { evaluatePublicMinimaxCounterplay } from './strategy/lv5-minimax'
+import { getAttackEnergyCost, selectEnergyPayment } from '../energy'
 import { addsPaidExtraKnockout, extraMayReachBreakLimit, losesAvailableAttackCost, losesAvailableSkill, losesReadyAttacker } from './strategy/extra-attack-cost-conflict'
 import { searchAwakenOpportunityCost } from './strategy/awaken-opportunity'
 import { publicMillPressure, publicMillRefreshValue } from './strategy/mill-pressure'
@@ -89,6 +91,7 @@ import { isLowOutputCardActionEligible } from './strategy/low-output-card-action
 import { assessBreakHandoffRoot } from './strategy/break-handoff'
 import { isHandPressureRootCandidateEligible } from './strategy/hand-pressure'
 import { evaluateBraversePpoValue } from './strategy/ppo-braverse'
+import { selectColorRoutedValueModel } from './strategy/color-value-router'
 import type { AiRootCandidateScore } from './strategy/tournament-experience'
 import {
   evaluatePlayerView,
@@ -121,6 +124,7 @@ const attackBonus = (
   state: GameState,
   playerId: PlayerId,
   command: AttackCommand,
+  lv5TargetScoring = false,
 ): number => {
   const opponentId: PlayerId =
     playerId === 'player-one' ? 'player-two' : 'player-one'
@@ -135,7 +139,23 @@ const attackBonus = (
     : Math.min(damage, target.hpCards.length) * 30
   const priorDamage = Math.max(0, target.card.hp - target.hpCards.length)
   const focusFireBonus = lethal ? 0 : Math.min(priorDamage, 3)
-  return bonus + focusFireBonus - command.supportPaymentIds.length * 6
+  let lv5Bonus = 0
+  if (lv5TargetScoring && damage > 0) {
+    const targetAtk = target.card.nonAttackable ? 0 : (target.card.attack ?? 0)
+    const multiTarget = state.players[opponentId].battleArea.length >= 2
+    if (lethal) {
+      const overkill = Math.max(0, damage - target.hpCards.length)
+      const oppBreak = state.players[opponentId].breakArea.reduce((s, c) => s + c.level, 0)
+      const nearWinBonus = oppBreak + getCookieEffectiveLevel(target) >= 8 ? 35 : 0
+      lv5Bonus += targetAtk * 8 - overkill * 4 + nearWinBonus
+    } else if (multiTarget) {
+      lv5Bonus += Math.min(priorDamage, 4) * 5 + targetAtk * 3
+      if (target.hpCards.length - damage === 1) {
+        lv5Bonus += 8
+      }
+    }
+  }
+  return bonus + focusFireBonus + lv5Bonus - command.supportPaymentIds.length * 6
 }
 
 /**
@@ -1196,12 +1216,13 @@ const beamStepBonus = (
   postState: GameState,
   playerId: PlayerId,
   command: PlayerActionCommand,
+  lv5TargetScoring = false,
 ): number => {
   if (postState.status === 'finished') return 0
 
   let bonus = 0
   if (command.kind === 'attack') {
-    bonus += attackBonus(preState, playerId, command)
+    bonus += attackBonus(preState, playerId, command, lv5TargetScoring)
     bonus += lethalDetectionBonus(preState, playerId, command)
   }
   bonus += responseRiskPenalty(preState, postState, playerId, command)
@@ -1568,13 +1589,34 @@ export const handleAiTwoPlyTurnState = (
     hasKnownColorComposition(state, playerId, 'purple')
     ? publicMillPressure : () => 0
   const nextTurnBreakThreat = decisionLevel === 5 && state.phase === 'main' ? strategy.nextTurnBreakThreat : undefined
-  const valueNetLeafScore = (view: PlayerView): number =>
-    decisionLevel === 5 && strategy.valueModel && strategy.valueModel.updates > 0 && view.status === 'playing'
-      ? Math.tanh(evaluateBraversePpoValue(view, strategy.valueModel)) * 20
-      : 0
+  const valueNetLeafScore = (view: PlayerView): number => {
+    if (decisionLevel !== 5 || view.status !== 'playing') return 0
+    const activeModel = selectColorRoutedValueModel(view, strategy.valueModels, strategy.valueModel)
+    return activeModel ? Math.tanh(evaluateBraversePpoValue(view, activeModel)) * 20 : 0
+  }
+  const lv5PublicBoardRefinement = (view: PlayerView): number => {
+    if (decisionLevel !== 5 || view.status !== 'playing') return 0
+    const selfBreak = view.self.breakArea.reduce((sum, card) => sum + card.level, 0)
+    const oppBreak = view.opponent.breakArea.reduce((sum, card) => sum + card.level, 0)
+    const handExcessPenalty = Math.max(0, view.self.handCount - 6) * 4
+    const deckDangerPenalty =
+      (view.self.deckCount <= 6 ? (7 - view.self.deckCount) * 4 : 0) +
+      (view.self.deckCount <= 3 ? (4 - view.self.deckCount) * 8 : 0)
+    const fragileSelfPenalty =
+      view.self.battleArea.length >= 2
+        ? view.self.battleArea.filter((c) => c.hpCount <= 1).length * 16
+        : 0
+    return (
+      (oppBreak >= 6 ? (oppBreak - 5) * 14 : 0) -
+      (selfBreak >= 6 ? (selfBreak - 5) * 14 : 0) -
+      handExcessPenalty -
+      deckDangerPenalty -
+      fragileSelfPenalty
+    )
+  }
   const scoreSearchView = (view: PlayerView): number =>
     evaluatePlayerView(view) + lv4RiskBonus(view, playerId) + supportRaceScore(view) + scoreMillPressure(view) +
-    valueNetLeafScore(view) +
+    valueNetLeafScore(view) + lv5PublicBoardRefinement(view) +
     (nextTurnBreakThreat ? scoreNextTurnBreakThreat(view, nextTurnBreakThreat) : 0)
   const rootReservation = decisionLevel === 5
     ? deriveResourceReservation(beforeView, rootLegalCommands)
@@ -1589,6 +1631,7 @@ export const handleAiTwoPlyTurnState = (
     // Budget-dependent yellow attack bridges must not choose which
     // hand card to spend during the preceding support phase.
     rewardYellowContinuation: decisionLevel === 5 && state.phase === 'main',
+    rewardGeneralContinuation: decisionLevel === 5 && state.phase === 'main',
     shouldStop: () => (searchOptions.now ?? Date.now)() >= deadlineMs,
   })
   // The public hand-discard decision stops beam expansion. Withholding the
@@ -1759,8 +1802,118 @@ export const handleAiTwoPlyTurnState = (
         }) }, createPlayerView(afterState, nextPlayerId), command,
           beforeState, state.phase, false).adjustment > 0
         ? -unspentAttackOpportunityPenalty(beforeState, nextPlayerId, command) : 0
-      return beamStepBonus(beforeState, afterState, nextPlayerId, command) + supportDefenseTempoRefund +
-        forecastOpponentEndgame(before, identity, effectiveDamage).score + deferredExtraHandCost -
+      const supportCookieOpportunityPenalty =
+        beforeState === state && state.phase === 'support' && command.kind === 'place-support' &&
+        hasKnownColorComposition(state, nextPlayerId, 'blue')
+          ? (() => {
+              const placed = beforeState.players[nextPlayerId].hand.find(
+                (card) => card.instanceId === command.instanceId,
+              )
+              if (placed?.type !== 'cookie') return 0
+              return placed.attack * 2 + Math.max(0, placed.hp - 2)
+            })()
+          : 0
+      const lv5SupportSelectionBonus =
+        beforeState === state && state.phase === 'support' && command.kind === 'place-support'
+          ? (() => {
+              const placed = before.hand.find((card) => card.instanceId === command.instanceId)
+              if (!placed) return 0
+              let bonus = 0
+              const supportsBefore = before.self.supportArea
+              const supportsAfter = [...supportsBefore, { card: placed, rested: false }]
+              // Ramp to 6-7 supports so Lv.5 can double-attack with 3-cost cookies
+              // and still hold defensive trap energy (fixes P2 support starvation).
+              if (supportsBefore.length < 4 && before.hand.length >= 2) {
+                bonus += 26
+              } else if (supportsBefore.length < 6 && before.hand.length >= 3) {
+                bonus += 28
+              } else if (supportsBefore.length === 6 && before.hand.length >= 5) {
+                bonus += 18
+              }
+              const remainingHand = before.hand.filter((card) => card.instanceId !== placed.instanceId)
+              const costsToCheck = [
+                ...before.self.battleArea
+                  .filter((cookie) => !cookie.card.nonAttackable && cookie.card.attack > 0)
+                  .map((cookie) => getAttackEnergyCost(cookie.card)),
+                ...remainingHand.flatMap((card) => {
+                  if (card.type === 'trap' && card.trap) return [card.trap.cost.energy ?? card.trap.cost]
+                  if (card.type === 'item' && card.item) return [card.item.cost.energy ?? card.item.cost]
+                  if (card.type === 'cookie' && !card.nonAttackable && card.attack > 0) {
+                    return [getAttackEnergyCost(card)]
+                  }
+                  return []
+                }),
+              ]
+              const unlockedCount = costsToCheck.filter(
+                (cost) =>
+                  selectEnergyPayment(cost, supportsBefore) === null &&
+                  selectEnergyPayment(cost, supportsAfter) !== null,
+              ).length
+              if (unlockedCount > 0) {
+                bonus += Math.min(36, unlockedCount * 18)
+              }
+              const nonExtraCookiesInHand = before.hand.filter(
+                (card) => card.type === 'cookie' && !card.extraDeckOrigin,
+              )
+              if (placed.type === 'cookie' && !placed.extraDeckOrigin) {
+                if (nonExtraCookiesInHand.length === 1 && before.hand.length > 1) {
+                  bonus -= 55
+                } else if (placed.officialType === 'flip' || Boolean(placed.flip)) {
+                  bonus += 12
+                } else if ((placed.hp >= 4 || placed.attack >= 3) && before.hand.length > 1) {
+                  bonus -= supportsBefore.length < 6 ? 6 : 16
+                }
+              }
+              return bonus
+            })()
+          : 0
+      const projectedAttackCounterplayGain =
+        command.kind === 'attack' && effectiveDamage > 0
+          ? (() => {
+              const target = before.opponent.battleArea.find(
+                (cookie) => cookie.card.instanceId === command.targetInstanceId,
+              )
+              if (!target) return 0
+              const knockedOut = effectiveDamage >= target.hpCount
+              const paidIds = new Set(command.supportPaymentIds)
+              const projectedView: PlayerView = {
+                ...before,
+                self: {
+                  ...before.self,
+                  battleArea: before.self.battleArea.map((cookie) =>
+                    cookie.card.instanceId === command.attackerInstanceId
+                      ? { ...cookie, rested: true }
+                      : cookie,
+                  ),
+                  supportArea: before.self.supportArea.map((support) =>
+                    paidIds.has(support.card.instanceId)
+                      ? { ...support, rested: true }
+                      : support,
+                  ),
+                },
+                opponent: {
+                  ...before.opponent,
+                  battleArea: before.opponent.battleArea.flatMap((cookie) =>
+                    cookie.card.instanceId !== target.card.instanceId
+                      ? [cookie]
+                      : knockedOut
+                        ? []
+                        : [{ ...cookie, hpCount: Math.max(0, cookie.hpCount - effectiveDamage) }],
+                  ),
+                  breakArea: knockedOut
+                    ? [...before.opponent.breakArea, target.card]
+                    : before.opponent.breakArea,
+                },
+              }
+              const beforeCounter = evaluatePublicMinimaxCounterplay(before).worstCaseScore
+              const afterCounter = evaluatePublicMinimaxCounterplay(projectedView).worstCaseScore
+              return Math.max(0, Math.round((afterCounter - beforeCounter) * 0.4))
+            })()
+          : 0
+      return beamStepBonus(beforeState, afterState, nextPlayerId, command, true) + supportDefenseTempoRefund +
+        forecastOpponentEndgame(before, identity, effectiveDamage).score + deferredExtraHandCost +
+        lv5SupportSelectionBonus + projectedAttackCounterplayGain -
+        supportCookieOpportunityPenalty -
         (beforeState === state && command.kind === 'deploy-cookie' &&
           (blackFatalRefresh(beforeState, afterState, nextPlayerId) || bluePurpleFatalRefresh(beforeState, afterState, nextPlayerId)) ? 10000 : 0) -
         (beforeState === state ? purpleLastReplacementPenalty(beforeState, nextPlayerId, command) : 0) -
@@ -1806,7 +1959,38 @@ export const handleAiTwoPlyTurnState = (
       ? (before, after, nextPlayerId, command) =>
           forecastSupportCostFollowup(before, after, nextPlayerId, command, strategy.resolveSkill)
       : undefined,
-    opponentResponseMinimax: decisionLevel === 5 ? evaluatePublicResponseMinimax : undefined,
+    opponentResponseMinimax: decisionLevel === 5
+      ? (view, identity) => {
+          const estimate = evaluatePublicResponseMinimax(view, identity)
+          if (identity.kind !== 'attack' || estimate.worstCasePenalty === 0) return estimate
+          const attacker = view.self.battleArea.find(
+            (cookie) => cookie.card.instanceId === identity.sourceInstanceId,
+          )
+          const target = view.opponent.battleArea.find(
+            (cookie) => cookie.card.instanceId === identity.targetInstanceId,
+          )
+          if (attacker && target) {
+            const oppBreak = view.opponent.breakArea.reduce((sum, card) => sum + card.level, 0)
+            const targetLevel = target.printedLevel ?? target.card.level
+            if (attacker.card.attack >= target.hpCount && oppBreak + targetLevel >= 10) {
+              return { ...estimate, worstCasePenalty: 0 }
+            }
+          }
+          const hasBoardBlocker = view.opponent.battleArea.some(
+            (cookie) => cookie.card.skill?.trigger === 'block' && (!cookie.card.skill.restSource || !cookie.rested),
+          )
+          const isLowValueScratch = Boolean(attacker && target && attacker.card.attack <= 1 && target.hpCount >= 4)
+          const scale = isLowValueScratch
+            ? 0.85
+            : estimate.activeSupportCount === 0 && !hasBoardBlocker
+              ? 0.15
+              : 0.35
+          return {
+            ...estimate,
+            worstCasePenalty: Math.round(estimate.worstCasePenalty * scale),
+          }
+        }
+      : undefined,
     defensiveReserveAssessment: decisionLevel === 5
       ? (before, after, command, beforeState) =>
           assessLv5DefensiveReserve(before, after, command, beforeState, state.phase, beforeState === state)
@@ -2096,6 +2280,53 @@ export const handleAiTwoPlyTurnState = (
       // Unknown draws stop expansion, but do not imply all attacks became
       // unaffordable. Use the same public energy assessment as beam nodes.
       (rootReservation ? assessResourceReservation(rootReservation, afterView, identity.kind).amount : 0)
+    if (decisionLevel === 5 && state.phase === 'main' && decision.state.status === 'playing') {
+      const publicBefore = maskGameStateForViewer(state, playerId)
+      const publicAfter = maskGameStateForViewer(decision.state, playerId)
+      const oppId = getOpponentId(playerId)
+      const oppBreakBefore = beforeView.opponent.breakArea.reduce((sum, card) => sum + card.level, 0)
+      const oppBreakAfter = afterView.opponent.breakArea.reduce((sum, card) => sum + card.level, 0)
+      const analyzeLethalAttacks = (targetState: GameState, oppBreak: number) => {
+        let hasBreak10 = false
+        let hasKo = false
+        for (const cmd of getLegalTurnCommands(targetState, playerId)) {
+          if (cmd.kind !== 'attack') continue
+          const target = targetState.players[oppId].battleArea.find(
+            (cookie) => cookie.card.instanceId === cmd.targetInstanceId,
+          )
+          if (!target) continue
+          const dmg = getAttackDamageAgainst(targetState, cmd.attackerInstanceId, cmd.targetInstanceId)
+          if (dmg >= target.hpCards.length) {
+            hasKo = true
+            if (oppBreak + getCookieEffectiveLevel(target) >= 10) hasBreak10 = true
+          }
+        }
+        return { hasBreak10, hasKo }
+      }
+      const beforeLethal = analyzeLethalAttacks(publicBefore, oppBreakBefore)
+      const afterLethal = analyzeLethalAttacks(publicAfter, oppBreakAfter)
+      const removedOpp = beforeView.opponent.battleArea.filter(
+        (cookie) => !afterView.opponent.battleArea.some((post) => post.card.instanceId === cookie.card.instanceId),
+      ).length
+      if (beforeLethal.hasBreak10 && !afterLethal.hasBreak10) {
+        relativeScore -= 500
+      } else if (beforeLethal.hasKo && !afterLethal.hasKo && removedOpp === 0) {
+        relativeScore -= 220
+      }
+      // Do not destroy our own support area when we are still ramping (<= 6 supports)
+      // just to draw extra cards or trigger non-KO utility skills.
+      const supportsLost = beforeView.self.supportArea.length - afterView.self.supportArea.length
+      const supportsDestroyed = Math.min(
+        supportsLost,
+        Math.max(0, afterView.self.discardPile.length - beforeView.self.discardPile.length),
+      )
+      if (supportsDestroyed > 0 && beforeView.self.supportArea.length <= 6 && removedOpp === 0) {
+        relativeScore -= supportsDestroyed * (beforeView.self.supportArea.length <= 4 ? 48 : 28)
+        if (beforeView.self.handCount >= 5) {
+          relativeScore -= supportsDestroyed * 24
+        }
+      }
+    }
     let telemetry = createLv4SearchTelemetry()
     const sourceCard = findVisibleSelfCard(beforeView, sourceInstanceId)
     const tacticalPlan = deriveTacticalPlan(
