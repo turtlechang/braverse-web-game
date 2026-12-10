@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClientMessage } from '../net/onlineProtocol'
 import { createDemoGame, type CustomDeck } from '../game'
 import {
+  ONLINE_RECONNECT_DELAYS_MS,
   ONLINE_SERVER_ACK_TIMEOUT_MS,
   ONLINE_SOCKET_OPEN_TIMEOUT_MS,
+  ONLINE_SYNC_TIMEOUT_MS,
   useOnlineMatch,
 } from './useOnlineMatch'
 
@@ -510,5 +512,103 @@ describe('useOnlineMatch', () => {
     expect(current().status).toBe('error')
     expect(current().maskedGame).toBeNull()
     expect(badStateSocket.closeCode).toBe(4002)
+  })
+
+  it('auto-reconnects with exponential backoff on unexpected disconnect when session token exists', async () => {
+    vi.useFakeTimers()
+    await mountHook()
+
+    await act(() => current().joinRoom('REC1', deck))
+    const firstSocket = MockWebSocket.instances[0]
+    await act(() => firstSocket.emitOpen())
+    await act(() => {
+      firstSocket.emitMessage({
+        type: 'session-issued',
+        code: 'REC1',
+        viewerId: 'player-two',
+        reconnectToken: 'valid-session-token-123456',
+      })
+      firstSocket.emitMessage({
+        type: 'match-start',
+        seed: null,
+        viewerId: 'player-two',
+        state: createDemoGame(),
+      })
+    })
+    expect(current().status).toBe('in-progress')
+
+    // Unexpected close triggers reconnecting state
+    await act(() => firstSocket.emitClose())
+    expect(current().status).toBe('reconnecting')
+    expect(MockWebSocket.instances).toHaveLength(1)
+
+    // After first backoff (1s), opens new socket and sends reconnect-room
+    await act(() => vi.advanceTimersByTime(ONLINE_RECONNECT_DELAYS_MS[0]))
+    expect(MockWebSocket.instances).toHaveLength(2)
+    const secondSocket = MockWebSocket.instances[1]
+    await act(() => secondSocket.emitOpen())
+    expect(sentMessages(secondSocket)).toEqual([
+      {
+        type: 'reconnect-room',
+        code: 'REC1',
+        reconnectToken: 'valid-session-token-123456',
+      },
+    ])
+
+    await act(() =>
+      secondSocket.emitMessage({
+        type: 'match-start',
+        seed: null,
+        viewerId: 'player-two',
+        state: createDemoGame(),
+      }),
+    )
+    expect(current().status).toBe('in-progress')
+    expect(current().connectionNotice).toContain('重新連線')
+  })
+
+  it('tracks opponentReconnecting banner state and clears syncing mode on timeout', async () => {
+    vi.useFakeTimers()
+    await mountHook()
+
+    await act(() => current().createRoom(deck))
+    const socket = MockWebSocket.instances[0]
+    await act(() => socket.emitOpen())
+    await act(() => {
+      socket.emitMessage({
+        type: 'room-created',
+        code: 'SYNC',
+        reconnectToken: 'host-session-token-123456',
+      })
+      socket.emitMessage({
+        type: 'match-start',
+        seed: null,
+        viewerId: 'player-one',
+        state: createDemoGame(),
+      })
+    })
+
+    await act(() =>
+      socket.emitMessage({
+        type: 'opponent-reconnecting',
+        graceEndsAt: '2026-12-10T12:00:45.000Z',
+      }),
+    )
+    expect(current().opponentReconnecting).toEqual({
+      graceEndsAt: '2026-12-10T12:00:45.000Z',
+    })
+
+    await act(() => socket.emitMessage({ type: 'opponent-reconnected' }))
+    expect(current().opponentReconnecting).toBeNull()
+
+    // sendCommand sets syncing and self-heals after ONLINE_SYNC_TIMEOUT_MS
+    await act(() =>
+      current().sendCommand({ kind: 'advance-phase', playerId: 'player-one' }),
+    )
+    expect(current().connectionMode).toBe('syncing')
+
+    await act(() => vi.advanceTimersByTime(ONLINE_SYNC_TIMEOUT_MS))
+    expect(current().connectionMode).toBeNull()
+    expect(current().connectionNotice).toContain('逾時')
   })
 })

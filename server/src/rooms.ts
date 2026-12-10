@@ -566,12 +566,13 @@ export class RoomStore {
     const sameDecisionStage =
       previous?.type === draft.type &&
       previous.source?.instanceId === source?.instanceId
+    const nowMs = this.now()
     const expiresAt =
       draft.type === 'resolving'
         ? undefined
         : sameDecisionStage && previous.expiresAt
           ? previous.expiresAt
-          : new Date(Date.now() + PUBLIC_INTENT_DEADLINE_MS).toISOString()
+          : new Date(nowMs + PUBLIC_INTENT_DEADLINE_MS).toISOString()
     const actorSource = source?.ownerId === playerId ? source : undefined
     const highlightedTargetInstanceIds = draft.highlightedTargetInstanceIds
       ? [...
@@ -598,7 +599,7 @@ export class RoomStore {
       actorId: playerId,
       sequence,
       stateVersion: stateVersionFor(room),
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(nowMs).toISOString(),
       ...(actorSource ? { source: actorSource } : {}),
       ...(highlightedTargetInstanceIds?.length
         ? { highlightedTargetInstanceIds }

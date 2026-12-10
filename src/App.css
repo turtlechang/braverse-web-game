@@ -2441,3 +2441,20 @@ button {
     background-size: 54px 54px;
   }
 }
+
+.online-reconnect-banner {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-toast, 300);
+  pointer-events: none;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--color-accent, #f3b937);
+  background: var(--color-bg-panel, #0b1d3e);
+  color: var(--color-text-primary, #f7fbff);
+  font-size: var(--font-size-sm, 0.84rem);
+  font-weight: var(--font-weight-semibold, 600);
+  box-shadow: var(--shadow-md);
+}

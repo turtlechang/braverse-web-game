@@ -185,7 +185,7 @@ describe('Server hardening (TTL, capacity, leak prevention, rate limit)', () => 
     expect(store.roomCount).toBe(0)
     expect(healthySocket.last()).toEqual({
       type: 'match-ended',
-      reason: 'opponent-disconnected',
+      reason: 'room-expired',
     })
   })
 })

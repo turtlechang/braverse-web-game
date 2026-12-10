@@ -88,6 +88,10 @@ const shutdown = (signal: string) => {
   console.log(`收到 ${signal}，正在優雅關閉 Braverse 線上對戰 server...`)
   clearInterval(heartbeatTimer)
   clearInterval(roomPruneTimer)
+  const forceExitTimer = setTimeout(() => {
+    process.exit(0)
+  }, 5_000)
+  forceExitTimer.unref()
   for (const client of wss.clients) {
     try {
       client.close(1001, 'Server shutting down')
@@ -97,6 +101,7 @@ const shutdown = (signal: string) => {
   }
   wss.close(() => {
     httpServer.close(() => {
+      clearTimeout(forceExitTimer)
       process.exit(0)
     })
   })

@@ -182,6 +182,7 @@ export const deckChoiceLabel: Record<DeckChoice, string> = {
 export const onlineMatchStatusLabels: Record<OnlineMatchStatus, string> = {
   idle: '待機中',
   connecting: '連線中',
+  reconnecting: '重新連線中',
   'waiting-for-opponent': '等待對手',
   opening: '開局準備',
   'in-progress': '對戰中',
@@ -193,4 +194,5 @@ export const matchEndedReasonLabels: Record<string, string> = {
   victory: '勝利',
   defeat: '敗北',
   'opponent-disconnected': '對手已離線',
+  'room-expired': '房間已過期',
 }
