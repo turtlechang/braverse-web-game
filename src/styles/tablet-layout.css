@@ -6,6 +6,7 @@
  * game-shell 的具名 container 內切換為平板橫向配置。mockup 與正式
  * 本機／線上對戰共用這份規則，避免兩套版面逐漸漂移。
  */
+@layer overrides {
 @container game-shell (min-width: 901px) and (max-width: 1280px) and (max-height: 840px) {
   /* This import is deliberately applied after the battle components.  The
    * extra game-shell scope also wins over the desktop tactical theme rules,
@@ -430,4 +431,5 @@
       rotate(var(--fan-rotation))
       scale(1.04);
   }
+}
 }

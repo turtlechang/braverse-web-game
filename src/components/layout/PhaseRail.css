@@ -1,3 +1,4 @@
+@layer components {
 .phase-rail {
   position: absolute;
   z-index: 15;
@@ -255,4 +256,5 @@
   .next-phase-button svg {
     display: none;
   }
+}
 }

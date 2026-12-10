@@ -1,3 +1,4 @@
+@layer components {
 .match-toolbar {
   position: absolute;
   z-index: 30;
@@ -122,3 +123,4 @@
 .match-toolbar-menu .match-toolbar-reset { border-top: 1px solid #ffffff12; }
 .match-toolbar-reset svg { color: #dfb786; }
 .match-toolbar-menu button:focus-visible { outline: 2px solid #efcf87; outline-offset: -2px; }
+}

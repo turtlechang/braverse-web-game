@@ -1,3 +1,4 @@
+@layer components {
 .player-guide-backdrop { z-index: 150; }
 .player-guide { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 24px; color: #edf3fc; background: #0c2039; border: 1px solid #657a94; border-radius: 18px; box-shadow: 0 24px 70px #0009; font-size: 15px; line-height: 1.7; }
 .player-guide header, .player-guide footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -18,3 +19,4 @@
 .player-guide dd { margin: 0 0 10px; }
 .player-guide footer { justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
 .player-guide-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; }
+}

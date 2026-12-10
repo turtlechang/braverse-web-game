@@ -1,5 +1,7 @@
-@import './tokens.css';
+@layer tokens, base, components, overrides;
+@import './tokens.css' layer(tokens);
 
+@layer base {
 /* === Reset & Base === */
 * {
   box-sizing: border-box;
@@ -327,4 +329,5 @@ button:focus-visible,
     --layout-gutter: 16px;
     --font-size-base: 0.92rem;
   }
+}
 }

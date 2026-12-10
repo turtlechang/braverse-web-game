@@ -1,3 +1,4 @@
+@layer components {
 .battle-row {
   position: relative;
   min-width: 0;
@@ -2883,4 +2884,5 @@
     background: rgba(1, 14, 45, 0.94);
     box-shadow: 0 0 14px rgba(0, 143, 255, 0.24);
   }
+}
 }

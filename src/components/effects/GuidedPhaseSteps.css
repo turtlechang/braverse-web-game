@@ -1,3 +1,4 @@
+@layer components {
 .phase-progress {
   display: flex;
   align-items: center;
@@ -70,4 +71,5 @@
   .phase-divider {
     width: 8px;
   }
+}
 }

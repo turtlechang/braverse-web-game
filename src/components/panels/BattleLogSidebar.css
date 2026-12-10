@@ -1,3 +1,4 @@
+@layer components {
 .battle-log-toggle {
   position: absolute;
   z-index: 30;
@@ -505,4 +506,5 @@
     bottom: 12px;
     width: min(240px, 70vw);
   }
+}
 }

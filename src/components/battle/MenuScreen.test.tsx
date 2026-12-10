@@ -41,12 +41,8 @@ const existingDeck: CustomDeck = {
 const menuProps = (): MenuScreenProps => ({
   aiLevel: 3,
   onSelectAiLevel: vi.fn(),
-  dialogs: {} as MenuScreenProps['dialogs'],
-  pending: {} as MenuScreenProps['pending'],
-  ai: {} as MenuScreenProps['ai'],
-  match: {} as MenuScreenProps['match'],
-  setSelectedHandCardId: vi.fn(),
-  onEnterBattle: vi.fn(),
+  onStartDeckBattle: vi.fn(),
+  onStartScenarioBattle: vi.fn(),
 })
 
 beforeEach(() => {
@@ -98,6 +94,28 @@ it('localStorage 寫入失敗時仍能使用選單並開啟完整社群牌組草
         .find((button) => button.textContent === 'Close draft')!.click()
     })
     expect(container.querySelector('[data-testid="my-decks-starter"]')).not.toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+  }
+})
+
+it('不掛載離線對戰 hooks 即可透過主選單直接啟動練習對戰', async () => {
+  const props = menuProps()
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  document.body.append(container)
+
+  try {
+    await act(async () => root.render(<MenuScreen {...props} />))
+    const practiceButton = [...container.querySelectorAll('button')]
+      .find((button) => button.textContent?.includes('紅色起始牌組練習'))
+    expect(practiceButton).toBeTruthy()
+    await act(async () => {
+      practiceButton!.click()
+    })
+    expect(props.onSelectAiLevel).toHaveBeenCalledWith(1)
+    expect(props.onStartDeckBattle).toHaveBeenCalledWith('red', undefined, 'red')
   } finally {
     await act(async () => root.unmount())
     container.remove()
