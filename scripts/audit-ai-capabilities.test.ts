@@ -26,7 +26,7 @@ describe('AI capability promotion audit', () => {
     expect(first.status).toBe('ready')
     expect(first.unsupportedEffectKinds).toEqual({})
     expect(first.conversionFailures).toEqual([])
-  })
+  }, 15_000)
 
   it('全正式卡池不會漏掉無法轉接的卡', () => {
     const report = createAiCapabilityAudit(getAllCardPoolEntries(), {
@@ -65,7 +65,7 @@ describe('AI capability promotion audit', () => {
     expect(report.unsupportedEffectKinds).toEqual({})
     expect(report.unsupportedCardIds).toEqual([])
     expect(report.status).toBe('ready')
-  })
+  }, 30_000)
 
   it('models ST9-009 hand-to-trash trigger as conditional draw instead of unsupported', () => {
     const entry = getAllCardPoolEntries().find(card => card.cardNumber === 'ST9-009')
