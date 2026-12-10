@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
-import { ConnectionManager } from './connection'
+import { ConnectionManager, DEFAULT_RECONNECT_GRACE_MS } from './connection'
 import { createRoomStore } from './rooms'
 
 // Render 等 PaaS 以 PORT 指定監聽埠；本機開發沿用 WS_PORT，預設 8787
@@ -14,9 +14,14 @@ const HEARTBEAT_INTERVAL_MS = Number(
 const ROOM_PRUNE_INTERVAL_MS = Number(
   process.env.ROOM_PRUNE_INTERVAL_MS ?? 60_000,
 )
+const RECONNECT_GRACE_MS = Number(
+  process.env.WS_RECONNECT_GRACE_MS ?? DEFAULT_RECONNECT_GRACE_MS,
+)
 
 const store = createRoomStore()
-const manager = new ConnectionManager(store)
+const manager = new ConnectionManager(store, {
+  reconnectGraceMs: RECONNECT_GRACE_MS,
+})
 
 const httpServer = createServer((req, res) => {
   if (req.url === '/healthz' || req.url === '/') {
@@ -88,6 +93,10 @@ const shutdown = (signal: string) => {
   console.log(`收到 ${signal}，正在優雅關閉 Braverse 線上對戰 server...`)
   clearInterval(heartbeatTimer)
   clearInterval(roomPruneTimer)
+  const forceExitTimer = setTimeout(() => {
+    process.exit(0)
+  }, 5_000)
+  forceExitTimer.unref()
   for (const client of wss.clients) {
     try {
       client.close(1001, 'Server shutting down')
@@ -97,6 +106,7 @@ const shutdown = (signal: string) => {
   }
   wss.close(() => {
     httpServer.close(() => {
+      clearTimeout(forceExitTimer)
       process.exit(0)
     })
   })

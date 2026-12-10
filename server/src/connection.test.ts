@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { OFFICIAL_RED_STARTER_DECK, type CustomDeck } from '../../src/game'
 import { createCardCheckDemoState } from '../../src/game/demo'
 import type { ServerMessage } from '../../src/net/onlineProtocol'
-import { ConnectionManager, type SocketLike } from './connection'
+import {
+  ConnectionManager,
+  DEFAULT_RECONNECT_GRACE_MS,
+  type SocketLike,
+} from './connection'
 import { RoomStore } from './rooms'
 
 const createTestDeck = (id: string): CustomDeck => ({
@@ -461,34 +465,46 @@ describe('ConnectionManager', () => {
     expect(hostSocket.last()).toMatchObject({ type: 'match-start' })
   })
 
-  it('斷線會通知對手 match-ended 並清除房間', () => {
-    const store = new RoomStore()
-    const manager = new ConnectionManager(store)
-    const hostSocket = new MockSocket()
-    const guestSocket = new MockSocket()
+  it('斷線在寬限期屆滿後通知對手 match-ended 並清除房間', () => {
+    vi.useFakeTimers()
+    try {
+      const store = new RoomStore()
+      const manager = new ConnectionManager(store)
+      const hostSocket = new MockSocket()
+      const guestSocket = new MockSocket()
 
-    manager.handleMessage(
-      hostSocket,
-      JSON.stringify({ type: 'create-room', deck: createTestDeck('one') }),
-    )
-    const created = hostSocket.last()
-    if (created?.type !== 'room-created') throw new Error('unexpected message')
+      manager.handleMessage(
+        hostSocket,
+        JSON.stringify({ type: 'create-room', deck: createTestDeck('one') }),
+      )
+      const created = hostSocket.last()
+      if (created?.type !== 'room-created') throw new Error('unexpected message')
 
-    manager.handleMessage(
-      guestSocket,
-      JSON.stringify({
-        type: 'join-room',
-        code: created.code,
-        deck: createTestDeck('two'),
-      }),
-    )
+      manager.handleMessage(
+        guestSocket,
+        JSON.stringify({
+          type: 'join-room',
+          code: created.code,
+          deck: createTestDeck('two'),
+        }),
+      )
 
-    manager.handleDisconnect(hostSocket)
+      manager.handleDisconnect(hostSocket)
 
-    expect(guestSocket.last()).toMatchObject({
-      type: 'match-ended',
-      reason: 'opponent-disconnected',
-    })
-    expect(store.getRoom(created.code)).toBeUndefined()
+      expect(guestSocket.last()).toMatchObject({
+        type: 'opponent-reconnecting',
+      })
+      expect(store.getRoom(created.code)).toBeDefined()
+
+      vi.advanceTimersByTime(DEFAULT_RECONNECT_GRACE_MS)
+
+      expect(guestSocket.last()).toMatchObject({
+        type: 'match-ended',
+        reason: 'opponent-disconnected',
+      })
+      expect(store.getRoom(created.code)).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

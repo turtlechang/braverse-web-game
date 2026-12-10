@@ -9,6 +9,8 @@
 
 ## 開發背景
 
+2026-12-10 實作線上對戰 **45 秒斷線重連寬限期** 與伺服器連線生命週期加固：建房／加房簽發高熵 `reconnectToken` 並以 `timingSafeEqual` 驗密，非預期斷線保留房間與快照、用戶端指數退避自動重連並顯示非阻塞狀態提示；同步修補 `destroyRoom` 雙方 socket 清理、`pruneIdleRooms` `'room-expired'` 原因、`setPublicIntent` 注入時鐘與 `shutdown` 強制退出逾時。
+
 2026-12-10 規則引擎架構稽核發現 `src/game/turn.ts` 四項狀態不變量缺口：`assertPlaying` 僅檢查 6 個 `pending*` 欄位而遺漏 11+ 個阻塞決策，`costRecord`、`effectDamagePreventedUntilTurn` 過期條目與 `cookiesPlacedFromBattleToDeckBottomThisTurn` 未於回合切換時清理或重置；先行執行低風險止血修復與回歸測試（PR #142）。
 
 2026-12-04 專案文件、跨平台腳本與元件命名衛生整理：將 `README.md` 早期批次歷史歸檔至 `docs/audit-history/`、消除 `package.json` 6 處 Windows CMD 專屬語法，並解決 `src/components/battle/` 與 `src/components/modals/` 下 `PendingDecisionModals.tsx` 同名衝突。
@@ -23,6 +25,7 @@
 
 ## 目前進度
 
+- **2026-12-10 線上對戰 45 秒斷線重連寬限期與伺服器加固**：協定擴充 `reconnect-room`／`session-issued`／`opponent-reconnecting`／`opponent-reconnected` 與 `'room-expired'`；伺服器以 `timingSafeEqual` 驗證 `reconnectToken`、回補開局／對局與 `publicIntent` 快照並以 `destroyRoom` 清除雙方連線與計時器；用戶端 `useOnlineMatch` 新增 `'reconnecting'` 指數退避自動重連與 10 秒 `syncing` 逾時自癒。通過定向 Vitest 13 檔／150 項、ESLint（0 warnings）、`typecheck`、`build` 與 `check:bundle`。
 - **2026-12-10 `src/game/turn.ts` 阻塞檢查與回合清理止血修復（PR #142）**：`assertPlaying` 保留既有 6 組明確錯誤訊息並補上 `hasBlockingPending(state)` 與未決 `pendingEffectOrder` 兜底阻擋；`activateCurrentPlayer` 與 `case 'end'` 同步清除 `costRecord` 與重置 `cookiesPlacedFromBattleToDeckBottomThisTurn`，並於 `case 'end'` 依 `turn > state.turnNumber` 修剪過期 `effectDamagePreventedUntilTurn`。新增回歸測試並通過定向 Vitest 13 檔／218 項（`turn.test.ts` 13/13）、修改檔 ESLint（0 warnings）、`npm run typecheck` 與 `npm run build`。
 - **2026-12-04 衛生整理與跨平台清理**：歸檔 `README.md` 歷史長文至 [docs/audit-history/readme-history-2026-10.md](docs/audit-history/readme-history-2026-10.md)；將 `package.json` 6 處 `set VAR=val&&` 腳本改為跨平台 CLI 參數；將 `src/components/battle/PendingDecisionModals.tsx` 重命名為 `PendingDecisionModalHost.tsx` 消除同名衝突。
 - **2026-12-04 相依套件安全修補（PR #136）**：升級 `ws`（`^8.23.1`）、`concurrently`、`eslint`、`typescript-eslint`、`vite`（`^8.4.1`）、`vitest`（`^4.1.12`）與傳遞相依，達成 `npm audit` **0 vulnerabilities**；`vite.config.ts` 設定 Rolldown `codeSplitting` 維持 `Entry JS` 287.68 KiB／`Initial JS` 1,932.23 KiB。
@@ -34,7 +37,6 @@
 ## 下一步計畫
 
 - **規則引擎結構重構**：依架構稽核計畫，將 `GameState` 的 `*ThisTurn` 欄位收斂為單一 `TurnTrackers` 工廠重置、將 `executeCardEffectCore` 拆解為具 `never` 窮盡檢查的 `EffectHandlerMap`，並移除規則引擎硬編碼卡號。
-- **線上多人體驗**：實作線上對戰 **15–30 秒斷線重連寬限期**（伺服器簽發 `reconnectToken` 與斷線保留計時器，用戶端自動重連同步盤面）。
 - **首頁進階效能**：將 `BattleScreen`／`EffectPanel` 從 `src/App.tsx` 靜態匯入改為 `React.lazy()` 懶載入，讓主選單首屏不預載戰場元件與樣式。
 - **持續模組化**：按領域拆分 `src/game/effects/execute.ts`、`src/game/commands.ts`、`src/components/modals/GameModals.tsx` 與 `src/cards/effect-adapter/exact-starter-effects.ts`，並收斂 `scripts/` 一次性系列驗證腳本。
 - **AI 權重與跨色驗證**：依各色最佳權重（紅／黃／紫／藍採 `DEFAULT_LV5_VALUE_MODEL`，綠／黑維持純啟發式上限）持續整合測試並驗證跨色對局與全新獨立種子回歸表現。
@@ -114,7 +116,7 @@ npm run cards:analyze:bs3-candidate
 
 | 日期 | 概要 |
 | --- | --- |
-| 2026-12-10 | 修復 `src/game/turn.ts`：`assertPlaying` 改以 `hasBlockingPending` 與未決 `pendingEffectOrder` 兜底阻擋所有待處理決策，並於回合切換清除 `costRecord`、修剪過期 `effectDamagePreventedUntilTurn`、重置 `cookiesPlacedFromBattleToDeckBottomThisTurn`；補齊回歸測試並通過定向 Vitest 13 檔／218 項、ESLint、`typecheck` 與 `build`（PR #142）。 |
+| 2026-12-10 | 新增線上對戰 45 秒斷線重連寬限期（`reconnectToken`、`reconnect-room`、開局／對局與 `publicIntent` 快照回補、用戶端指數退避自動重連與 10 秒 `syncing` 逾時自癒）與伺服器連線清理加固（定向 Vitest 13 檔／150 項、ESLint、`typecheck`、`build`、`check:bundle` 通過）；另完成 `src/game/turn.ts` `assertPlaying` 阻塞檢查與回合清理止血修復（PR #142）。 |
 | 2026-12-04 | 歸檔 `README.md` 歷史紀錄至 `docs/audit-history/`、改寫 `package.json` 6 處 Windows-only 腳本為跨平台 CLI 參數，並將 `battle/PendingDecisionModals.tsx` 重命名為 `PendingDecisionModalHost.tsx` 消除同名衝突。 |
 | 2026-12-04 | 修復 `npm audit` 全數 24 項相依弱點（含 23 項 `devDependencies` 與正式環境 `ws`），升級工具鏈並於 `vite.config.ts` 設定 Rolldown `codeSplitting` 維持首頁載入預算，另清理 `package.json` 縮排（PR #136）。 |
 | 2026-12-03 | 新增分色 Value Net 路由（`color-value-router.ts`）、`DEFAULT_COLOR_VALUE_MODELS`（300 配對實測 181/300＝60.3%，對 Lv.4 達 82/120＝68.3%）、84 維藍／黑／綠控制特徵、藍牌支援主力餅乾保留、`pending` 補位 Value Net 評分、opt-in `multiTurnRollout` 與多輪殘差自我對弈訓練；定向 Vitest 4 檔／26 項、lint、build 通過（PR #138）。 |

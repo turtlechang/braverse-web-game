@@ -19,6 +19,7 @@ import { isPublicIntent } from '../net/onlineProtocol'
 export type OnlineMatchStatus =
   | 'idle'
   | 'connecting'
+  | 'reconnecting'
   | 'waiting-for-opponent'
   | 'opening'
   | 'in-progress'
@@ -27,8 +28,15 @@ export type OnlineMatchStatus =
 
 export type OnlineConnectionMode = 'syncing' | null
 
+export interface OpponentReconnectingState {
+  graceEndsAt: string
+}
+
 export const ONLINE_SOCKET_OPEN_TIMEOUT_MS = 90_000
 export const ONLINE_SERVER_ACK_TIMEOUT_MS = 10_000
+export const ONLINE_RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000] as const
+export const ONLINE_RECONNECT_MAX_WINDOW_MS = 45_000
+export const ONLINE_SYNC_TIMEOUT_MS = 10_000
 
 const CONNECT_FAILED_MESSAGE = '無法連線至對戰伺服器，請稍後再試。'
 const CONNECT_TIMEOUT_MESSAGE =
@@ -174,7 +182,23 @@ const parseServerMessage = (data: unknown): ServerMessage | null => {
 
   switch (parsed.type) {
     case 'room-created':
-      return typeof parsed.code === 'string' ? (parsed as ServerMessage) : null
+      return typeof parsed.code === 'string' &&
+        (parsed.reconnectToken === undefined ||
+          typeof parsed.reconnectToken === 'string')
+        ? (parsed as ServerMessage)
+        : null
+    case 'session-issued':
+      return typeof parsed.code === 'string' &&
+        isPlayerId(parsed.viewerId) &&
+        typeof parsed.reconnectToken === 'string'
+        ? (parsed as ServerMessage)
+        : null
+    case 'opponent-reconnecting':
+      return typeof parsed.graceEndsAt === 'string'
+        ? (parsed as ServerMessage)
+        : null
+    case 'opponent-reconnected':
+      return parsed as ServerMessage
     case 'room-join-error':
     case 'command-rejected':
       return typeof parsed.reason === 'string' ? (parsed as ServerMessage) : null
@@ -222,7 +246,8 @@ const parseServerMessage = (data: unknown): ServerMessage | null => {
     case 'match-ended':
       return parsed.reason === 'victory' ||
         parsed.reason === 'defeat' ||
-        parsed.reason === 'opponent-disconnected'
+        parsed.reason === 'opponent-disconnected' ||
+        parsed.reason === 'room-expired'
         ? (parsed as ServerMessage)
         : null
     default:
@@ -278,15 +303,54 @@ export function useOnlineMatch() {
     Partial<Record<PlayerId, PublicIntent>>
   >(EMPTY_PUBLIC_INTENTS)
   const [matchEndedReason, setMatchEndedReason] = useState<
-    'victory' | 'defeat' | 'opponent-disconnected' | null
+    'victory' | 'defeat' | 'opponent-disconnected' | 'room-expired' | null
   >(null)
   const [connectionNotice, setConnectionNotice] = useState<string | null>(null)
   const [connectionMode, setConnectionMode] = useState<OnlineConnectionMode>(null)
+  const [opponentReconnecting, setOpponentReconnecting] =
+    useState<OpponentReconnectingState | null>(null)
 
   const connectionRef = useRef<ActiveConnection | null>(null)
   const viewerPlayerIdRef = useRef<PlayerId | null>(null)
+  const sessionRef = useRef<{ code: string; reconnectToken: string } | null>(null)
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const reconnectAttemptRef = useRef(0)
+  const reconnectStartedAtRef = useRef<number | null>(null)
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const openSocketRef = useRef<
+    | ((
+        initialMessage: Extract<
+          ClientMessage,
+          { type: 'create-room' | 'join-room' | 'reconnect-room' }
+        >,
+        options: { isReconnect: boolean },
+      ) => void)
+    | null
+  >(null)
+
+  const clearReconnectTimer = useCallback(() => {
+    if (reconnectTimerRef.current !== null) {
+      clearTimeout(reconnectTimerRef.current)
+      reconnectTimerRef.current = null
+    }
+  }, [])
+
+  const clearSyncTimer = useCallback(() => {
+    if (syncTimerRef.current !== null) {
+      clearTimeout(syncTimerRef.current)
+      syncTimerRef.current = null
+    }
+  }, [])
+
+  const resetReconnectState = useCallback(() => {
+    clearReconnectTimer()
+    reconnectAttemptRef.current = 0
+    reconnectStartedAtRef.current = null
+  }, [clearReconnectTimer])
 
   const closeActiveConnection = useCallback(() => {
+    clearReconnectTimer()
+    clearSyncTimer()
     const connection = connectionRef.current
     if (!connection) return
 
@@ -294,31 +358,114 @@ export function useOnlineMatch() {
     connection.intentional = true
     clearConnectionTimers(connection)
     safelyCloseSocket(connection.socket)
-  }, [])
+  }, [clearReconnectTimer, clearSyncTimer])
 
   useEffect(() => closeActiveConnection, [closeActiveConnection])
 
-  const connect = useCallback(
-    (initialMessage: Extract<ClientMessage, { type: 'create-room' | 'join-room' }>) => {
-      closeActiveConnection()
-      setStatus('connecting')
-      setRoomCode(initialMessage.type === 'join-room' ? initialMessage.code : null)
-      setViewerPlayerId(null)
-      setSeed(null)
-      setMaskedGame(null)
-      setOpeningSnapshot(null)
-      setErrorMessage(null)
-      setConnectionNotice('正在連線')
-      setConnectionMode(null)
-      viewerPlayerIdRef.current = null
-      setOpponentAttackSelection(EMPTY_ATTACK_SELECTION)
-      setPublicIntents(EMPTY_PUBLIC_INTENTS)
-      setMatchEndedReason(null)
+  const openSocketConnection = useCallback(
+    (
+      initialMessage: Extract<
+        ClientMessage,
+        { type: 'create-room' | 'join-room' | 'reconnect-room' }
+      >,
+      options: { isReconnect: boolean },
+    ) => {
+      const existing = connectionRef.current
+      if (existing) {
+        connectionRef.current = null
+        existing.intentional = true
+        clearConnectionTimers(existing)
+        safelyCloseSocket(existing.socket)
+      }
+      clearReconnectTimer()
+      clearSyncTimer()
+
+      if (!options.isReconnect) {
+        resetReconnectState()
+        sessionRef.current = null
+        setStatus('connecting')
+        setRoomCode(
+          initialMessage.type === 'join-room' ? initialMessage.code : null,
+        )
+        setViewerPlayerId(null)
+        setSeed(null)
+        setMaskedGame(null)
+        setOpeningSnapshot(null)
+        setErrorMessage(null)
+        setConnectionNotice('正在連線')
+        setConnectionMode(null)
+        setOpponentReconnecting(null)
+        viewerPlayerIdRef.current = null
+        setOpponentAttackSelection(EMPTY_ATTACK_SELECTION)
+        setPublicIntents(EMPTY_PUBLIC_INTENTS)
+        setMatchEndedReason(null)
+      } else {
+        setStatus('reconnecting')
+        setConnectionMode(null)
+        setConnectionNotice('連線中斷，正在嘗試自動重連…')
+      }
+
+      const scheduleReconnectOrFail = (fallbackMessage: string): void => {
+        const session = sessionRef.current
+        if (!session) {
+          setStatus('error')
+          setErrorMessage(fallbackMessage)
+          setConnectionMode(null)
+          setConnectionNotice('連線已中斷，請重新加入房間')
+          return
+        }
+
+        const now = Date.now()
+        if (reconnectStartedAtRef.current === null) {
+          reconnectStartedAtRef.current = now
+        }
+        const elapsed = now - reconnectStartedAtRef.current
+        const attempt = reconnectAttemptRef.current
+        const delayMs =
+          ONLINE_RECONNECT_DELAYS_MS[
+            Math.min(attempt, ONLINE_RECONNECT_DELAYS_MS.length - 1)
+          ]
+
+        if (elapsed + delayMs > ONLINE_RECONNECT_MAX_WINDOW_MS) {
+          resetReconnectState()
+          sessionRef.current = null
+          setStatus('error')
+          setErrorMessage(CONNECTION_LOST_MESSAGE)
+          setConnectionMode(null)
+          setConnectionNotice('自動重連逾時，請重新加入房間')
+          return
+        }
+
+        reconnectAttemptRef.current = attempt + 1
+        setStatus('reconnecting')
+        setConnectionMode(null)
+        setConnectionNotice(
+          `連線中斷，將於 ${Math.ceil(delayMs / 1_000)} 秒後嘗試第 ${attempt + 1} 次重連…`,
+        )
+
+        reconnectTimerRef.current = setTimeout(() => {
+          reconnectTimerRef.current = null
+          const activeSession = sessionRef.current
+          if (!activeSession) return
+          openSocketRef.current?.(
+            {
+              type: 'reconnect-room',
+              code: activeSession.code,
+              reconnectToken: activeSession.reconnectToken,
+            },
+            { isReconnect: true },
+          )
+        }, delayMs)
+      }
 
       let socket: WebSocket
       try {
         socket = new WebSocket(getWsUrl())
       } catch {
+        if (options.isReconnect) {
+          scheduleReconnectOrFail(CONNECT_FAILED_MESSAGE)
+          return
+        }
         setStatus('error')
         setErrorMessage(CONNECT_FAILED_MESSAGE)
         setConnectionNotice('連線失敗，請確認伺服器狀態')
@@ -327,7 +474,7 @@ export function useOnlineMatch() {
 
       const connection: ActiveConnection = {
         socket,
-        phase: 'opening',
+        phase: options.isReconnect ? 'in-progress' : 'opening',
         intentional: false,
         terminal: false,
         openTimer: null,
@@ -341,6 +488,8 @@ export function useOnlineMatch() {
         }
         connection.terminal = true
         clearConnectionTimers(connection)
+        clearSyncTimer()
+        resetReconnectState()
         safelyCloseSocket(connection.socket)
       }
 
@@ -356,11 +505,25 @@ export function useOnlineMatch() {
         connectionRef.current = null
         connection.terminal = true
         clearConnectionTimers(connection)
+        clearSyncTimer()
+        safelyCloseSocket(connection.socket, closeCode)
+
+        const canReconnect =
+          closeCode !== PROTOCOL_ERROR_CLOSE_CODE &&
+          (options.isReconnect || connection.phase === 'in-progress') &&
+          sessionRef.current !== null
+
+        if (canReconnect) {
+          scheduleReconnectOrFail(message)
+          return
+        }
+
+        resetReconnectState()
+        sessionRef.current = null
         setStatus('error')
         setErrorMessage(message)
         setConnectionMode(null)
         setConnectionNotice('連線已中斷，請重新加入房間')
-        safelyCloseSocket(connection.socket, closeCode)
       }
 
       connection.openTimer = setTimeout(() => {
@@ -374,7 +537,9 @@ export function useOnlineMatch() {
           clearTimeout(connection.openTimer)
           connection.openTimer = null
         }
-        connection.phase = 'awaiting-server'
+        if (!options.isReconnect) {
+          connection.phase = 'awaiting-server'
+        }
 
         try {
           socket.send(JSON.stringify(initialMessage))
@@ -404,11 +569,35 @@ export function useOnlineMatch() {
               connection.ackTimer = null
             }
             connection.phase = 'waiting-for-opponent'
+            if (message.reconnectToken) {
+              sessionRef.current = {
+                code: message.code,
+                reconnectToken: message.reconnectToken,
+              }
+            }
             setRoomCode(message.code)
             setStatus('waiting-for-opponent')
             setConnectionNotice('房間已建立，等待對手加入')
             break
+          case 'session-issued':
+            sessionRef.current = {
+              code: message.code,
+              reconnectToken: message.reconnectToken,
+            }
+            viewerPlayerIdRef.current = message.viewerId
+            setRoomCode(message.code)
+            setViewerPlayerId(message.viewerId)
+            break
+          case 'opponent-reconnecting':
+            setOpponentReconnecting({ graceEndsAt: message.graceEndsAt })
+            setConnectionNotice('對手暫時斷線，等待對手重新連線中…')
+            break
+          case 'opponent-reconnected':
+            setOpponentReconnecting(null)
+            setConnectionNotice('對手已重新連線')
+            break
           case 'room-join-error':
+            sessionRef.current = null
             finishConnection()
             setStatus('error')
             setErrorMessage(message.reason)
@@ -418,6 +607,7 @@ export function useOnlineMatch() {
               clearTimeout(connection.ackTimer)
               connection.ackTimer = null
             }
+            resetReconnectState()
             connection.phase = 'in-progress'
             viewerPlayerIdRef.current = message.viewerId
             setViewerPlayerId(message.viewerId)
@@ -425,14 +615,18 @@ export function useOnlineMatch() {
             setMaskedGame(message.state)
             setPublicIntents(EMPTY_PUBLIC_INTENTS)
             setOpeningSnapshot(null)
+            setErrorMessage(null)
             setStatus('in-progress')
-            setConnectionNotice('已連線，等待對戰同步')
+            setConnectionNotice(
+              options.isReconnect ? '已重新連線並同步盤面' : '已連線，等待對戰同步',
+            )
             break
           case 'opening-update':
             if (connection.ackTimer !== null) {
               clearTimeout(connection.ackTimer)
               connection.ackTimer = null
             }
+            resetReconnectState()
             connection.phase = 'in-progress'
             viewerPlayerIdRef.current = message.viewerId
             setViewerPlayerId(message.viewerId)
@@ -441,9 +635,12 @@ export function useOnlineMatch() {
             setPublicIntents(EMPTY_PUBLIC_INTENTS)
             setErrorMessage(null)
             setStatus('opening')
-            setConnectionNotice('開局資訊已同步')
+            setConnectionNotice(
+              options.isReconnect ? '已重新連線並同步開局進度' : '開局資訊已同步',
+            )
             break
           case 'state-update':
+            clearSyncTimer()
             setMaskedGame(message.state)
             setOpponentAttackSelection(EMPTY_ATTACK_SELECTION)
             setErrorMessage(null)
@@ -484,11 +681,14 @@ export function useOnlineMatch() {
             )
             break
           case 'command-rejected':
+            clearSyncTimer()
             setErrorMessage(message.reason)
             setConnectionMode(null)
             setConnectionNotice('伺服器拒絕操作')
             break
           case 'match-ended':
+            sessionRef.current = null
+            setOpponentReconnecting(null)
             finishConnection()
             setMatchEndedReason(message.reason)
             setStatus('ended')
@@ -496,7 +696,9 @@ export function useOnlineMatch() {
             setConnectionNotice(
               message.reason === 'opponent-disconnected'
                 ? '對手已離線'
-                : '對戰已結束',
+                : message.reason === 'room-expired'
+                  ? '房間因閒置已過期'
+                  : '對戰已結束',
             )
             break
         }
@@ -516,7 +718,18 @@ export function useOnlineMatch() {
         failConnection(getUnexpectedDisconnectMessage(connection.phase))
       })
     },
-    [closeActiveConnection],
+    [clearReconnectTimer, clearSyncTimer, resetReconnectState],
+  )
+
+  useEffect(() => {
+    openSocketRef.current = openSocketConnection
+  }, [openSocketConnection])
+
+  const connect = useCallback(
+    (initialMessage: Extract<ClientMessage, { type: 'create-room' | 'join-room' }>) => {
+      openSocketConnection(initialMessage, { isReconnect: false })
+    },
+    [openSocketConnection],
   )
 
   const send = useCallback((message: ClientMessage): boolean => {
@@ -549,14 +762,21 @@ export function useOnlineMatch() {
 
   const sendCommand = useCallback(
     (command: GameCommand) => {
+      clearSyncTimer()
       setConnectionMode('syncing')
       setConnectionNotice('同步中')
       if (!send({ type: 'submit-command', command })) {
         setConnectionMode(null)
         setConnectionNotice('尚未連線，操作未送出')
+        return
       }
+      syncTimerRef.current = setTimeout(() => {
+        syncTimerRef.current = null
+        setConnectionMode(null)
+        setConnectionNotice('操作同步逾時，請確認網路狀態')
+      }, ONLINE_SYNC_TIMEOUT_MS)
     },
-    [send],
+    [clearSyncTimer, send],
   )
 
   const sendOpeningAction = useCallback(
@@ -588,6 +808,8 @@ export function useOnlineMatch() {
   )
 
   const leave = useCallback(() => {
+    sessionRef.current = null
+    resetReconnectState()
     send({ type: 'leave-room' })
     closeActiveConnection()
     setStatus('idle')
@@ -599,11 +821,12 @@ export function useOnlineMatch() {
     setErrorMessage(null)
     setConnectionNotice(null)
     setConnectionMode(null)
+    setOpponentReconnecting(null)
     viewerPlayerIdRef.current = null
     setOpponentAttackSelection(EMPTY_ATTACK_SELECTION)
     setPublicIntents(EMPTY_PUBLIC_INTENTS)
     setMatchEndedReason(null)
-  }, [send, closeActiveConnection])
+  }, [send, closeActiveConnection, resetReconnectState])
 
   return {
     status,
@@ -618,6 +841,7 @@ export function useOnlineMatch() {
     matchEndedReason,
     connectionNotice,
     connectionMode,
+    opponentReconnecting,
     createRoom,
     joinRoom,
     sendCommand,

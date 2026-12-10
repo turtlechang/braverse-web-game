@@ -10,7 +10,10 @@ import {
   validateEnergyPayment,
 } from '../../game/core'
 import { useOnlineMatchController } from '../../hooks/useOnlineMatchController'
-import type { OnlineConnectionMode } from '../../hooks/useOnlineMatch'
+import type {
+  OnlineConnectionMode,
+  OpponentReconnectingState,
+} from '../../hooks/useOnlineMatch'
 import { useOnlinePendingEffect } from '../../hooks/useOnlinePendingEffect'
 import { useMatchDialogs } from '../../hooks/useMatchDialogs'
 import { useHandSelectionDismissal } from '../../hooks/useHandSelectionDismissal'
@@ -86,6 +89,8 @@ export interface OnlineBattleViewProps {
   clearPublicIntent?: (intentId?: string) => void
   connectionNotice?: string | null
   connectionMode?: OnlineConnectionMode
+  reconnecting?: boolean
+  opponentReconnecting?: OpponentReconnectingState | null
   onLeave: () => void
 }
 
@@ -118,6 +123,8 @@ export function OnlineBattleView({
   clearPublicIntent,
   connectionNotice = null,
   connectionMode = null,
+  reconnecting = false,
+  opponentReconnecting = null,
   onLeave,
 }: OnlineBattleViewProps) {
   const [hoveredCard, setHoveredCard] = useState<GameCard | null>(null)
@@ -138,7 +145,7 @@ export function OnlineBattleView({
     game,
     viewerPlayerId,
     sendCommand,
-    synchronizing: connectionMode === "syncing",
+    synchronizing: connectionMode === "syncing" || reconnecting,
     seed,
   })
   const handleExportReplay = (): boolean => {
@@ -676,6 +683,17 @@ export function OnlineBattleView({
       <div className="board-texture" />
 
       <StatusToast message={commandRejectedReason ?? match.message} />
+      {(reconnecting || opponentReconnecting) && (
+        <div
+          className="online-reconnect-banner"
+          role="status"
+          aria-live="polite"
+        >
+          {reconnecting
+            ? connectionNotice ?? '與伺服器連線中斷，正在嘗試自動重連…'
+            : '對手暫時斷線，等待重連中（45 秒寬限期）…'}
+        </div>
+      )}
       <OnlineActivityFeed
         game={game}
         viewerPlayerId={viewerPlayerId}

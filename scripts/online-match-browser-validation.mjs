@@ -44,6 +44,7 @@ const startProcess = (entry, args, env) => {
 
 const serverProcess = startProcess(tsxEntry, ['server/src/index.ts'], {
   WS_PORT: String(wsPort),
+  WS_RECONNECT_GRACE_MS: process.env.WS_RECONNECT_GRACE_MS ?? '2500',
 })
 const appProcess = startProcess(
   viteEntry,
@@ -713,8 +714,14 @@ try {
     await hostPage.locator('.result-modal').waitFor({state:'visible'})
     assert.equal(await hostPage.locator('.result-modal h2').innerText(),animationFullMatch.hostResult)
   } else {
+    const reconnectBanner = hostPage.locator('.online-reconnect-banner')
+    await reconnectBanner.waitFor({ state: 'visible', timeout: 5000 })
+    assert.match(
+      (await reconnectBanner.textContent()) ?? '',
+      /對手暫時斷線，等待重連中/,
+    )
     const disconnectNotice = hostPage.locator('.online-match-notice')
-    await disconnectNotice.waitFor({ state: 'visible' })
+    await disconnectNotice.waitFor({ state: 'visible', timeout: 10000 })
     assert.match((await disconnectNotice.textContent()) ?? '', /對手已離線/)
   }
   assert.equal(host.errors.length, 0, `host errors: ${host.errors.join('; ')}`)
@@ -778,6 +785,7 @@ try {
     onlineResourcePopoversVisible: true,
     cardDetailClosable: true,
     commandRejectionVisible: true,
+    reconnectGraceBannerVisible: !animationFullMatch,
     disconnectHandled: !animationFullMatch,
     finishedResultPreservedOnDisconnect: Boolean(animationFullMatch),
     connectionFailureHandled: true,

@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { CustomDeck, GameCommand, PlayerId } from '../../src/game'
 import {
   isClientMessage,
@@ -33,11 +34,32 @@ const RATE_LIMIT_EXCEEDED_REASON = '操作過於頻繁，請稍後再試。'
 
 const DEFAULT_MAX_MESSAGES_PER_WINDOW = 120
 const DEFAULT_RATE_LIMIT_WINDOW_MS = 10_000
+export const DEFAULT_RECONNECT_GRACE_MS = 45_000
+
+const createReconnectToken = (): string =>
+  randomBytes(24).toString('base64url')
+
+const tokensMatch = (expected: string, provided: string): boolean => {
+  const expectedBuf = Buffer.from(expected)
+  const providedBuf = Buffer.from(provided)
+  return (
+    expectedBuf.length === providedBuf.length &&
+    timingSafeEqual(expectedBuf, providedBuf)
+  )
+}
 
 export interface ConnectionManagerOptions {
   maxMessagesPerWindow?: number
   rateLimitWindowMs?: number
+  reconnectGraceMs?: number
   now?: () => number
+  generateReconnectToken?: () => string
+}
+
+interface SlotConnectionState {
+  socket: SocketLike | null
+  reconnectToken: string
+  disconnectTimer: ReturnType<typeof setTimeout> | null
 }
 
 interface RateLimitState {
@@ -54,10 +76,13 @@ const opponentOf = (playerId: PlayerId): PlayerId =>
  */
 export class ConnectionManager {
   private connections = new Map<SocketLike, ConnectionInfo>()
+  private roomSlots = new Map<string, Partial<Record<PlayerId, SlotConnectionState>>>()
   private rateLimits = new WeakMap<SocketLike, RateLimitState>()
   private readonly maxMessagesPerWindow: number
   private readonly rateLimitWindowMs: number
+  private readonly reconnectGraceMs: number
   private readonly now: () => number
+  private readonly generateReconnectToken: () => string
 
   constructor(
     private readonly store: RoomStore,
@@ -67,7 +92,38 @@ export class ConnectionManager {
       options.maxMessagesPerWindow ?? DEFAULT_MAX_MESSAGES_PER_WINDOW
     this.rateLimitWindowMs =
       options.rateLimitWindowMs ?? DEFAULT_RATE_LIMIT_WINDOW_MS
+    this.reconnectGraceMs =
+      options.reconnectGraceMs ?? DEFAULT_RECONNECT_GRACE_MS
     this.now = options.now ?? (() => Date.now())
+    this.generateReconnectToken =
+      options.generateReconnectToken ?? createReconnectToken
+  }
+
+  get activeConnectionCount(): number {
+    return this.connections.size
+  }
+
+  private destroyRoom(code: string): void {
+    const slots = this.roomSlots.get(code)
+    if (slots) {
+      for (const slot of Object.values(slots)) {
+        if (!slot) continue
+        if (slot.disconnectTimer !== null) {
+          clearTimeout(slot.disconnectTimer)
+          slot.disconnectTimer = null
+        }
+        if (slot.socket) {
+          this.connections.delete(slot.socket)
+        }
+      }
+      this.roomSlots.delete(code)
+    }
+    for (const [socket, info] of this.connections.entries()) {
+      if (info.code === code) {
+        this.connections.delete(socket)
+      }
+    }
+    this.store.deleteRoom(code)
   }
 
   private send(socket: SocketLike, message: ServerMessage): void {
@@ -103,23 +159,18 @@ export class ConnectionManager {
     const pruned = this.store.pruneExpiredRooms()
     if (pruned.length === 0) return 0
 
-    const prunedCodes = new Set(pruned.map((room) => room.code))
-    for (const [socket, info] of this.connections.entries()) {
-      if (prunedCodes.has(info.code)) {
-        this.connections.delete(socket)
-      }
-    }
     for (const room of pruned) {
       this.sendToSlot(room, 'player-one', {
         type: 'match-ended',
-        reason: 'opponent-disconnected',
+        reason: 'room-expired',
       })
       if (room.playerTwo) {
         this.sendToSlot(room, 'player-two', {
           type: 'match-ended',
-          reason: 'opponent-disconnected',
+          reason: 'room-expired',
         })
       }
+      this.destroyRoom(room.code)
     }
     return pruned.length
   }
@@ -211,6 +262,9 @@ export class ConnectionManager {
           message.playerName ?? 'Player Two',
         )
         return
+      case 'reconnect-room':
+        this.handleReconnectRoom(socket, message.code, message.reconnectToken)
+        return
       case 'submit-opening-action':
         this.handleOpeningAction(socket, message.action)
         return
@@ -227,9 +281,23 @@ export class ConnectionManager {
         this.handleClearPublicIntent(socket, message.intentId)
         return
       case 'leave-room':
-        this.handleDisconnect(socket)
+        this.handleLeaveRoom(socket)
         return
     }
+  }
+
+  handleLeaveRoom(socket: SocketLike): void {
+    const info = this.connections.get(socket)
+    if (!info) return
+
+    const room = this.store.getRoom(info.code)
+    if (room) {
+      this.sendToSlot(room, opponentOf(info.playerId), {
+        type: 'match-ended',
+        reason: 'opponent-disconnected',
+      })
+    }
+    this.destroyRoom(info.code)
   }
 
   handleDisconnect(socket: SocketLike): void {
@@ -240,11 +308,42 @@ export class ConnectionManager {
     const room = this.store.getRoom(info.code)
     if (!room) return
 
+    const slots = this.roomSlots.get(info.code)
+    const slotState = slots?.[info.playerId]
+    if (slotState && slotState.socket !== socket) return
+
+    if (room.status === 'waiting' || !slotState) {
+      this.sendToSlot(room, opponentOf(info.playerId), {
+        type: 'match-ended',
+        reason: 'opponent-disconnected',
+      })
+      this.destroyRoom(info.code)
+      return
+    }
+
+    slotState.socket = null
+    if (slotState.disconnectTimer !== null) {
+      clearTimeout(slotState.disconnectTimer)
+    }
+
+    const graceEndsAt = new Date(
+      this.now() + this.reconnectGraceMs,
+    ).toISOString()
     this.sendToSlot(room, opponentOf(info.playerId), {
-      type: 'match-ended',
-      reason: 'opponent-disconnected',
+      type: 'opponent-reconnecting',
+      graceEndsAt,
     })
-    this.store.deleteRoom(info.code)
+
+    slotState.disconnectTimer = setTimeout(() => {
+      slotState.disconnectTimer = null
+      const currentRoom = this.store.getRoom(info.code)
+      if (!currentRoom) return
+      this.sendToSlot(currentRoom, opponentOf(info.playerId), {
+        type: 'match-ended',
+        reason: 'opponent-disconnected',
+      })
+      this.destroyRoom(info.code)
+    }, this.reconnectGraceMs)
   }
 
   private handleCreateRoom(
@@ -254,7 +353,7 @@ export class ConnectionManager {
   ): void {
     // 防止同條連線重複建房時覆蓋映射而洩漏舊房間
     if (this.connections.has(socket)) {
-      this.handleDisconnect(socket)
+      this.handleLeaveRoom(socket)
     }
     try {
       const room = this.store.createRoom(
@@ -262,8 +361,20 @@ export class ConnectionManager {
         (data) => socket.send(data),
         playerName,
       )
+      const reconnectToken = this.generateReconnectToken()
+      this.roomSlots.set(room.code, {
+        'player-one': {
+          socket,
+          reconnectToken,
+          disconnectTimer: null,
+        },
+      })
       this.connections.set(socket, { code: room.code, playerId: 'player-one' })
-      this.send(socket, { type: 'room-created', code: room.code })
+      this.send(socket, {
+        type: 'room-created',
+        code: room.code,
+        reconnectToken,
+      })
     } catch (error) {
       this.send(socket, { type: 'room-join-error', reason: errorMessage(error) })
     }
@@ -277,7 +388,7 @@ export class ConnectionManager {
   ): void {
     // 防止同條連線已加入其他房間時覆蓋映射而洩漏舊房間
     if (this.connections.has(socket)) {
-      this.handleDisconnect(socket)
+      this.handleLeaveRoom(socket)
     }
     let room: Room
     try {
@@ -293,9 +404,116 @@ export class ConnectionManager {
       return
     }
 
+    const reconnectToken = this.generateReconnectToken()
+    const slots = this.roomSlots.get(room.code) ?? {}
+    slots['player-two'] = {
+      socket,
+      reconnectToken,
+      disconnectTimer: null,
+    }
+    this.roomSlots.set(room.code, slots)
     this.connections.set(socket, { code: room.code, playerId: 'player-two' })
 
+    this.send(socket, {
+      type: 'session-issued',
+      code: room.code,
+      viewerId: 'player-two',
+      reconnectToken,
+    })
     this.sendOpeningUpdate(room)
+  }
+
+  private handleReconnectRoom(
+    socket: SocketLike,
+    code: string,
+    reconnectToken: string,
+  ): void {
+    if (this.connections.has(socket)) {
+      this.handleLeaveRoom(socket)
+    }
+
+    const room = this.store.getRoom(code)
+    const slots = this.roomSlots.get(code)
+    if (!room || !slots || room.status === 'ended') {
+      this.send(socket, {
+        type: 'room-join-error',
+        reason: '房間已結束或不存在。',
+      })
+      return
+    }
+
+    const matchedPlayerId = (['player-one', 'player-two'] as const).find(
+      (playerId) => {
+        const slot = slots[playerId]
+        return slot ? tokensMatch(slot.reconnectToken, reconnectToken) : false
+      },
+    )
+    if (!matchedPlayerId) {
+      this.send(socket, {
+        type: 'room-join-error',
+        reason: '重連驗證失敗。',
+      })
+      return
+    }
+
+    const slotState = slots[matchedPlayerId]!
+    if (slotState.disconnectTimer !== null) {
+      clearTimeout(slotState.disconnectTimer)
+      slotState.disconnectTimer = null
+    }
+    if (slotState.socket && slotState.socket !== socket) {
+      this.connections.delete(slotState.socket)
+    }
+    slotState.socket = socket
+
+    const roomSlot =
+      matchedPlayerId === 'player-one' ? room.playerOne : room.playerTwo
+    if (roomSlot) {
+      roomSlot.send = (data) => socket.send(data)
+    }
+    this.connections.set(socket, { code: room.code, playerId: matchedPlayerId })
+    this.store.touchRoom(room)
+
+    this.send(socket, {
+      type: 'session-issued',
+      code: room.code,
+      viewerId: matchedPlayerId,
+      reconnectToken: slotState.reconnectToken,
+    })
+
+    if (room.status === 'opening') {
+      const opening = openingSnapshotFor(room, matchedPlayerId)
+      if (opening) {
+        this.send(socket, {
+          type: 'opening-update',
+          viewerId: matchedPlayerId,
+          opening,
+          state: maskedStateFor(room, matchedPlayerId),
+        })
+      }
+    } else if (room.status === 'in-progress' && room.state) {
+      this.send(socket, {
+        type: 'match-start',
+        seed: null,
+        viewerId: matchedPlayerId,
+        state: maskedStateFor(room, matchedPlayerId)!,
+      })
+      for (const actorId of ['player-one', 'player-two'] as const) {
+        const intent = publicIntentFor(room, actorId)
+        if (!intent) continue
+        this.send(socket, {
+          type: 'public-intent-update',
+          playerId: actorId,
+          sequence: publicIntentSequenceFor(room, actorId),
+          stateVersion: stateVersionFor(room),
+          intent,
+        })
+      }
+    }
+
+    this.sendToSlot(room, opponentOf(matchedPlayerId), {
+      type: 'opponent-reconnected',
+    })
   }
 
   private handleOpeningAction(
@@ -358,7 +576,7 @@ export class ConnectionManager {
     if (room.state?.status !== 'playing' && result) {
       this.sendToSlot(room, result.winnerId, { type: 'match-ended', reason: 'victory' })
       this.sendToSlot(room, result.loserId, { type: 'match-ended', reason: 'defeat' })
-      this.store.deleteRoom(room.code)
+      this.destroyRoom(room.code)
     }
   }
 

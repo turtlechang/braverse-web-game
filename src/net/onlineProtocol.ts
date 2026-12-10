@@ -185,6 +185,7 @@ export const isValidOnlinePlayerName = (value: unknown): value is string =>
 export type ClientMessage =
   | { type: 'create-room'; deck: CustomDeck; playerName?: string }
   | { type: 'join-room'; code: string; deck: CustomDeck; playerName?: string }
+  | { type: 'reconnect-room'; code: string; reconnectToken: string }
   | { type: 'submit-opening-action'; action: OnlineOpeningAction }
   | { type: 'submit-command'; command: GameCommand }
   | { type: 'update-attack-selection'; selection: AttackSelectionPreview }
@@ -197,7 +198,15 @@ export type ClientMessage =
  * GameState，只是對手的隱藏區域內容換成佔位卡，讓既有戰場 UI 不用改就能吃。
  */
 export type ServerMessage =
-  | { type: 'room-created'; code: string }
+  | { type: 'room-created'; code: string; reconnectToken?: string }
+  | {
+      type: 'session-issued'
+      code: string
+      viewerId: PlayerId
+      reconnectToken: string
+    }
+  | { type: 'opponent-reconnecting'; graceEndsAt: string }
+  | { type: 'opponent-reconnected' }
   | { type: 'room-join-error'; reason: string }
   | {
       type: 'opening-update'
@@ -218,7 +227,7 @@ export type ServerMessage =
   | { type: 'command-rejected'; reason: string }
   | {
       type: 'match-ended'
-      reason: 'victory' | 'defeat' | 'opponent-disconnected'
+      reason: 'victory' | 'defeat' | 'opponent-disconnected' | 'room-expired'
     }
 
 type UnknownRecord = Record<string, unknown>
@@ -712,6 +721,13 @@ export const isClientMessage = (value: unknown): value is ClientMessage => {
         isCustomDeck(value.deck) &&
         (value.playerName === undefined ||
           isValidOnlinePlayerName(value.playerName))
+      )
+    case 'reconnect-room':
+      return (
+        typeof value.code === 'string' &&
+        value.code.trim().length > 0 &&
+        typeof value.reconnectToken === 'string' &&
+        value.reconnectToken.length >= 16
       )
     case 'submit-opening-action':
       return isOnlineOpeningAction(value.action)

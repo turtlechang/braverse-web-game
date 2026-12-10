@@ -35,6 +35,7 @@ export function OnlineMatchPanel({ decks, onClose }: OnlineMatchPanelProps) {
   const handleClose = () => {
     if (
       online.status === 'connecting' ||
+      online.status === 'reconnecting' ||
       online.status === 'waiting-for-opponent' ||
       online.status === 'opening' ||
       online.status === 'in-progress'
@@ -45,7 +46,7 @@ export function OnlineMatchPanel({ decks, onClose }: OnlineMatchPanelProps) {
   }
 
   if (
-    online.status === 'opening' &&
+    (online.status === 'opening' || online.status === 'reconnecting') &&
     online.openingSnapshot &&
     online.viewerPlayerId &&
     !online.maskedGame
@@ -65,8 +66,10 @@ export function OnlineMatchPanel({ decks, onClose }: OnlineMatchPanelProps) {
   if (
     (online.status === 'opening' ||
       online.status === 'in-progress' ||
+      online.status === 'reconnecting' ||
       (online.status === 'ended' &&
-        online.matchEndedReason !== 'opponent-disconnected')) &&
+        online.matchEndedReason !== 'opponent-disconnected' &&
+        online.matchEndedReason !== 'room-expired')) &&
     online.maskedGame &&
     online.viewerPlayerId
   ) {
@@ -91,6 +94,8 @@ export function OnlineMatchPanel({ decks, onClose }: OnlineMatchPanelProps) {
         clearPublicIntent={online.clearPublicIntent}
         connectionNotice={online.connectionNotice}
         connectionMode={online.connectionMode}
+        reconnecting={online.status === 'reconnecting'}
+        opponentReconnecting={online.opponentReconnecting}
         onLeave={handleClose}
       />
     )
