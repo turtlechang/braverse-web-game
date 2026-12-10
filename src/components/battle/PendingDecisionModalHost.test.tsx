@@ -11,7 +11,7 @@ import type {
   BattleUiMatchLike,
   BattleUiPendingEffectLike,
 } from '../../hooks/battleUiContracts'
-import { PendingDecisionModals } from './PendingDecisionModals'
+import { PendingDecisionModalHost } from './PendingDecisionModalHost'
 
 ;(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -32,7 +32,7 @@ it('retains original ST8-008 art and printed attack text after its real Kumiho f
     selectedOpponentDiscardIds:[],setSelectedOpponentDiscardIds:vi.fn()}
   const container = document.createElement('div'), root = createRoot(container)
   try {
-    await act(()=>root.render(<PendingDecisionModals match={view.match} pending={view.pending} />))
+    await act(()=>root.render(<PendingDecisionModalHost match={view.match} pending={view.pending} />))
     expect(container.querySelector('.hand-discard-source-card img')?.getAttribute('src')).toBe(source.imageUrl)
     expect(container.querySelector('.hand-discard-modal')?.textContent).toContain('Wind Archer Cookie')
     expect(container.querySelector('.hand-discard-modal')?.textContent).not.toContain('When this Cookie faints')
@@ -50,7 +50,7 @@ it.each(['BS12-109', 'BS12-109@1', 'BS12-109@2'] as const)('%s R006 requires one
     selectedPlaceHandHpId: undefined, setSelectedPlaceHandHpId: vi.fn() }
   const container = document.createElement('div'), root = createRoot(container)
   try {
-    const render = () => root.render(<PendingDecisionModals match={view.match} pending={view.pending} />)
+    const render = () => root.render(<PendingDecisionModalHost match={view.match} pending={view.pending} />)
     await act(render)
     expect(container.textContent).toContain('恰好 1 張手牌')
     expect(container.textContent).toContain('HP 最上方')
@@ -86,7 +86,7 @@ it.each(['BS12-092', 'BS12-092@1'] as const)('%s shows the attack Then text in i
   const container = document.createElement('div')
   const root = createRoot(container)
   try {
-    await act(() => root.render(<PendingDecisionModals match={view.match} pending={view.pending} />))
+    await act(() => root.render(<PendingDecisionModalHost match={view.match} pending={view.pending} />))
     const text = container.querySelector('.hand-discard-modal')?.textContent
     expect(text).toContain('Then, if you started the game going second')
     expect(text).not.toContain('When one of your Cookies faints')
@@ -104,14 +104,14 @@ it('shows the equipment attack trigger separately and keeps its art through the 
   document.body.appendChild(container)
   const root = createRoot(container)
   try {
-    await act(() => root.render(<PendingDecisionModals match={view.match} pending={view.pending} />))
+    await act(() => root.render(<PendingDecisionModalHost match={view.match} pending={view.pending} />))
     expect(container.textContent).toContain('Angel Lightstick 裝備效果')
     expect(container.textContent).toContain('宿主已宣告攻擊，是否抽最多 2 張牌？')
     const activateButton = [...container.querySelectorAll('button')].find(button => button.textContent === '發動')!
     await act(() => activateButton.click())
     expect(view.dispatch).toHaveBeenCalledWith({ kind: 'resolve-stage-trigger', playerId: 'player-one', action: 'activate' }, '已發動裝備效果，請選擇抽牌張數。')
     view.match = { ...view.match, game: applyGameCommand(declared, { kind: 'resolve-stage-trigger', playerId: 'player-one', action: 'activate' }) }
-    await act(() => root.render(<PendingDecisionModals match={view.match} pending={view.pending} />))
+    await act(() => root.render(<PendingDecisionModalHost match={view.match} pending={view.pending} />))
     expect(container.querySelector('.draw-up-to-modal img')?.getAttribute('src')).toContain('4EgvUXyfl0G8aTBKhoA5nw.webp')
     expect([...container.querySelectorAll('.draw-up-to-option-label')].map(node => node.textContent)).toEqual(['不抽', '抽 1 張', '抽 2 張'])
   } finally {
@@ -154,13 +154,13 @@ const renderModals = async (viewerPlayerId: 'player-one' | 'player-two') => {
   const view = createReplacementView(viewerPlayerId)
 
   await act(() =>
-    root.render(<PendingDecisionModals match={view.match} pending={view.pending} />),
+    root.render(<PendingDecisionModalHost match={view.match} pending={view.pending} />),
   )
 
   return { container, root, ...view }
 }
 
-describe('PendingDecisionModals online replacement ownership', () => {
+describe('PendingDecisionModalHost online replacement ownership', () => {
   it('shows the replacement decision to player two when player two must replace a Cookie', async () => {
     const { container, root, dispatch } = await renderModals('player-two')
 
@@ -231,7 +231,7 @@ describe('BS8-029 optional draw decision', () => {
     document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(() => root.render(<PendingDecisionModals match={match} pending={pending} />))
+      await act(() => root.render(<PendingDecisionModalHost match={match} pending={pending} />))
       expect(dispatch).not.toHaveBeenCalled()
       const options = container.querySelectorAll<HTMLButtonElement>('.draw-up-to-option')
       expect(options).toHaveLength(2)
@@ -266,7 +266,7 @@ describe('BS8-029 optional draw decision', () => {
     document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(() => root.render(<PendingDecisionModals match={match} pending={pending} />))
+      await act(() => root.render(<PendingDecisionModalHost match={match} pending={pending} />))
       expect(container.querySelector('.draw-up-to-modal')).toBeNull()
       expect(dispatch).not.toHaveBeenCalled()
     } finally {
@@ -314,7 +314,7 @@ describe('RevealTopDeckModal 的確認權', () => {
     document.body.appendChild(container)
     const root = createRoot(container)
     await act(() =>
-      root.render(<PendingDecisionModals match={match} pending={pending} />),
+      root.render(<PendingDecisionModalHost match={match} pending={pending} />),
     )
     return { container, root, dispatch }
   }
@@ -402,7 +402,7 @@ describe('BS9-079 Extra Deck attack ownership', () => {
     const root = createRoot(container)
     try {
       await act(() =>
-        root.render(<PendingDecisionModals match={match} pending={pending} />),
+        root.render(<PendingDecisionModalHost match={match} pending={pending} />),
       )
 
       expect(container.querySelector('.extra-deck-attack-modal')).not.toBeNull()
@@ -434,7 +434,7 @@ describe('BS9-079 Extra Deck attack ownership', () => {
     const root = createRoot(container)
     try {
       await act(() =>
-        root.render(<PendingDecisionModals match={match} pending={pending} />),
+        root.render(<PendingDecisionModalHost match={match} pending={pending} />),
       )
 
       expect(container.querySelector('.extra-deck-attack-modal')).toBeNull()
@@ -456,7 +456,7 @@ it('retains original Stage source art and printed text after HP payment enters d
  view.match={...view.match,game,pendingPlayer:null,pendingOptions:[],replacementTask:null}
  const container=document.createElement('div'),root=createRoot(container)
  try{
-  await act(()=>root.render(<PendingDecisionModals match={view.match} pending={view.pending}/>))
+  await act(()=>root.render(<PendingDecisionModalHost match={view.match} pending={view.pending}/>))
   expect(container.querySelector('.draw-up-to-modal img')?.getAttribute('src')).toBe(source.imageUrl)
   expect(container.querySelector('.draw-up-to-modal')?.textContent).toContain('Place 1 card from the top of 1 of your Cookies')
  }finally{await act(()=>root.unmount())}

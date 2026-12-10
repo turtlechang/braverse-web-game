@@ -91,8 +91,13 @@ const competitiveDeckFiles = [
   },
 ]
 
+const modeArgIndex = process.argv.indexOf('--mode')
+const cliMode =
+  modeArgIndex >= 0 && modeArgIndex + 1 < process.argv.length
+    ? process.argv[modeArgIndex + 1]
+    : undefined
 const deckBrowserMode =
-  process.env.BS6_DECK_BROWSER_MODE === 'competitive'
+  (cliMode ?? process.env.BS6_DECK_BROWSER_MODE) === 'competitive'
     ? 'competitive'
     : 'standard'
 

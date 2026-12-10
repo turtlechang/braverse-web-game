@@ -14,7 +14,12 @@ const BS3_PRESETS = {
   'bs3-purple-dark-cacao': { label: 'BS3 Purple Dark Cacao', emoji: '\u{1F7E3}' },
 }
 
-const deckChoice = process.env.BS3_DECK ?? 'bs3-yellow-counter'
+const deckArgIndex = process.argv.indexOf('--deck')
+const cliDeck =
+  deckArgIndex >= 0 && deckArgIndex + 1 < process.argv.length
+    ? process.argv[deckArgIndex + 1]
+    : undefined
+const deckChoice = cliDeck ?? process.env.BS3_DECK ?? 'bs3-yellow-counter'
 const preset = BS3_PRESETS[deckChoice]
 if (!preset) {
   console.error(`未知的 BS3 牌組: ${deckChoice}`)

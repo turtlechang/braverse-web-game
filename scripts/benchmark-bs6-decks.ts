@@ -11,13 +11,22 @@ import {
   type BuiltInDeckChoice,
 } from '../src/game/index'
 
+const readCliFlag = (flag: string): string | undefined => {
+  const index = process.argv.indexOf(flag)
+  return index >= 0 && index + 1 < process.argv.length
+    ? process.argv[index + 1]
+    : undefined
+}
+
 const MATRIX_SEED = Number(process.env.BS6_BENCHMARK_SEED ?? 20260812)
 const GAMES_PER_PAIR = Number(process.env.BS6_GAMES_PER_PAIR ?? 4)
 const FIRST_PLAYER_SPLIT = GAMES_PER_PAIR / 2
 const MAX_ACTIONS = 2500
 const AI_LEVEL = 4
 const BENCHMARK_MODE =
-  process.env.BS6_BENCHMARK_MODE === 'competitive' ? 'competitive' : 'standard'
+  (readCliFlag('--mode') ?? process.env.BS6_BENCHMARK_MODE) === 'competitive'
+    ? 'competitive'
+    : 'standard'
 
 if (
   !Number.isInteger(GAMES_PER_PAIR) ||
@@ -241,7 +250,8 @@ const report = {
 }
 
 const outputPath = resolve(
-  process.env.BS6_BENCHMARK_OUTPUT ??
+  readCliFlag('--output') ??
+    process.env.BS6_BENCHMARK_OUTPUT ??
     'data/decks/bs6-benchmark-report-100-standard.json',
 )
 await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8')
