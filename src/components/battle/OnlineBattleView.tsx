@@ -33,7 +33,7 @@ import { EffectPanel } from '../effects/EffectPanel'
 import { getOptionalCostAttackPrompt } from '../modals/optionalCostAttackPrompt'
 import { BattleResponseModals } from './BattleResponseModals'
 import { DamageEffectModals } from './DamageEffectModals'
-import { PendingDecisionModals } from './PendingDecisionModals'
+import { PendingDecisionModalHost } from './PendingDecisionModalHost'
 import { HandInspectionModal } from './HandInspectionModal'
 import {
   CardDetailModal,
@@ -918,7 +918,7 @@ export function OnlineBattleView({
 
       {!match.animations.isPlaying && <BattleResponseModals match={match} />}
       {!match.animations.isPlaying && <DamageEffectModals match={match} pending={pending} />}
-      {!match.animations.isPlaying && <PendingDecisionModals match={match} pending={pending} />}
+      {!match.animations.isPlaying && <PendingDecisionModalHost match={match} pending={pending} />}
 
       {handInspectionResult && (
         <HandInspectionModal result={handInspectionResult} />

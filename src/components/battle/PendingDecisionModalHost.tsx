@@ -37,12 +37,15 @@ const describeDrawUpToReason = (
   return `由「${sourceLabel}」效果條件觸發抽牌`
 }
 
-export interface PendingDecisionModalsProps {
+export interface PendingDecisionModalHostProps {
   match: BattleUiMatchLike
   pending: BattleUiPendingEffectLike
 }
 
-export function PendingDecisionModals({ match, pending }: PendingDecisionModalsProps) {
+export function PendingDecisionModalHost({
+  match,
+  pending,
+}: PendingDecisionModalHostProps) {
   const decisionDescriptor = compilePendingDecisionDescriptor(match.game, undefined, {
     viewerPlayerId: match.viewerPlayerId,
   })

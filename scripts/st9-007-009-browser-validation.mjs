@@ -60,7 +60,7 @@ if (!process.env.BRAVERSE_BASE_URL) {
     'src/game/generated-card-pool.ts', 'src/cards/official-effect-adapter.ts',
     'src/hooks/useMatchController.ts', 'src/hooks/usePendingEffect.ts',
     'src/components/effects/EffectPanel.tsx', 'src/components/modals/PendingDecisionModals.tsx',
-    'src/components/battle/PendingDecisionModals.tsx',
+    'src/components/battle/PendingDecisionModalHost.tsx',
   ].map(path => resolve(root, path)).filter(existsSync)
   const staleInputs = buildInputs.filter(path => statSync(path).mtimeMs > buildTime)
   if (staleInputs.length > 0) throw new Error(`dist/index.html is older than ST9 sources; build required: ${staleInputs.join(', ')}`)

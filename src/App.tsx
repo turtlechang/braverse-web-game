@@ -65,9 +65,9 @@ const DamageEffectModals = lazy(async () => {
   return { default: module.DamageEffectModals }
 })
 
-const PendingDecisionModals = lazy(async () => {
-  const module = await import('./components/battle/PendingDecisionModals')
-  return { default: module.PendingDecisionModals }
+const PendingDecisionModalHost = lazy(async () => {
+  const module = await import('./components/battle/PendingDecisionModalHost')
+  return { default: module.PendingDecisionModalHost }
 })
 
 const HandInspectionModal = lazy(async () => {
@@ -951,7 +951,7 @@ function App({ initialTestState = null }: AppProps) {
 
         {!match.animations.isPlaying && <DamageEffectModals match={match} pending={pending} />}
 
-        {!match.animations.isPlaying && <PendingDecisionModals match={match} pending={pending} />}
+        {!match.animations.isPlaying && <PendingDecisionModalHost match={match} pending={pending} />}
 
         {handInspectionResult && (
           <HandInspectionModal result={handInspectionResult} />
