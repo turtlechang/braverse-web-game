@@ -297,11 +297,13 @@ ST6-006續批：原圖重讀、strict verified=1、候選Chrome雙尺寸18案、
 
 ## 開發背景
 
+2026-12-10 規則引擎架構稽核發現 `src/game/turn.ts` 四項狀態不變量缺口：`assertPlaying` 僅檢查 6 個 `pending*` 欄位而遺漏 11+ 個阻塞決策，`costRecord`、`effectDamagePreventedUntilTurn` 過期條目與 `cookiesPlacedFromBattleToDeckBottomThisTurn` 未於回合切換時清理或重置；先行執行低風險止血修復與回歸測試。
+
+2026-12-04 相依套件安全修補與工具鏈升級：`npm audit` 檢出 23 項 `devDependencies`（含 `cross-spawn`、`shell-quote` Critical 及 `vite`、`undici`、`postcss`、`vitest` 等）與 1 項正式環境 `ws` High 弱點；升級工具鏈與 `ws` 並同步調整 Vite 8.4 Rolldown `codeSplitting` 以維持首頁載入預算。
+
 2026-12-03 匯出最佳化分色路由表 `DEFAULT_COLOR_VALUE_MODELS`（紅／黃／紫／藍採 `DEFAULT_LV5_VALUE_MODEL`，綠／黑維持 `null` 純啟發式上限，零額外模型體積）。
 
 2026-12-03 新增依公開 `PlayerView` 主色路由的分色 Value Net（`color-value-router.ts`）、84 維藍／黑／綠控制特徵（`encodeBraverseValueState`）、限定藍牌的支援區主力餅乾保留、`pending` 補位 Value Net 評分、ISMCTS 輕量跨回合推進（opt-in `multiTurnRollout`），以及支援純殘差目標與多輪自我對弈的 `scripts/train-ai-value-net.ts --iterations`。
-
-2026-12-04 相依套件安全修補與工具鏈升級：`npm audit` 檢出 23 項 `devDependencies`（含 `cross-spawn`、`shell-quote` Critical 及 `vite`、`undici`、`postcss`、`vitest` 等）與 1 項正式環境 `ws` High 弱點；升級工具鏈與 `ws` 並同步調整 Vite 8.4 Rolldown `codeSplitting` 以維持首頁載入預算。
 
 2026-12-02 續以 `scripts/train-ai-value-net.ts` 完成 1,500 場全系列 75 副牌組（`support` + `main` 共 95,583 筆樣本、`valMse=0.5273`）自對弈訓練，並匯出精簡價值網路 `DEFAULT_LV5_VALUE_MODEL`（支援以 `valueModel` 明確啟用／`null` 停用，預設維持既有 Lv.5 基線以相容全部錄製局面測試）。
 
@@ -722,9 +724,11 @@ CI/CD 採 GitHub Actions + Vercel Git Integration：GitHub Actions 執行卡牌�
 
 ## 目前進度
 
-2026-12-03 `DEFAULT_COLOR_VALUE_MODELS` 於 300 場獨立實測（`202640000`–`202640009`／`202640100`–`202640104`）取得總勝率 181/300（60.3%，對基準 `155/300` 淨增 +26 勝）：6 色鏡像對 Lv.4 達 82/120（68.3%，紅 14/20、黃 18/20、綠 13/20、藍 11/20、紫 13/20、黑 13/20）、對 Lv.3 達 69/120（57.5%）、跨色對 Lv.4 為 30/60（50.0%）；定向 Vitest 4 檔／26 項、`eslint` 與 `build` 通過。
+2026-12-10 `src/game/turn.ts` 阻塞檢查與回合清理止血修復已完成：`assertPlaying` 保留既有 6 組明確錯誤訊息並補上 `hasBlockingPending(state)` 與未決 `pendingEffectOrder` 兜底阻擋；`activateCurrentPlayer` 與 `case 'end'` 同步清除 `costRecord` 與重置 `cookiesPlacedFromBattleToDeckBottomThisTurn`，並於 `case 'end'` 依 `turn > state.turnNumber` 修剪過期 `effectDamagePreventedUntilTurn`。新增回歸測試並通過定向 Vitest 13 檔／218 項（`turn.test.ts` 13/13）、修改檔 ESLint（0 warnings）、`npm run typecheck` 與 `npm run build`。
 
 2026-12-04 相依套件安全修補已完成：升級 `ws`（`^8.23.1`）、`concurrently`、`eslint`、`typescript-eslint`、`vite`（`^8.4.1`）、`vitest`（`^4.1.12`）與傳遞相依，達成 `npm audit` **0 vulnerabilities**（正式與開發相依共 24 項全數清除）；同步於 `vite.config.ts` 顯式設定 Rolldown `codeSplitting`（拆出 `vendor` 與 `card-pool`），`check:bundle` 維持 Entry JS 287.68 KiB／Initial JS 1,932.23 KiB（`npm ci`、`typecheck`、`lint`、`build`、`validate:cards` 與 10 檔／117 項定向 Vitest 通過）。
+
+2026-12-03 `DEFAULT_COLOR_VALUE_MODELS` 於 300 場獨立實測（`202640000`–`202640009`／`202640100`–`202640104`）取得總勝率 181/300（60.3%，對基準 `155/300` 淨增 +26 勝）：6 色鏡像對 Lv.4 達 82/120（68.3%，紅 14/20、黃 18/20、綠 13/20、藍 11/20、紫 13/20、黑 13/20）、對 Lv.3 達 69/120（57.5%）、跨色對 Lv.4 為 30/60（50.0%）；定向 Vitest 4 檔／26 項、`eslint` 與 `build` 通過。
 
 2026-12-02 價值網路葉節點整合完成：600 場版於全 6 色 120 場對戰 Lv.3 由 53/120 升至 65/120（54.2%）；1,500 場版 `DEFAULT_LV5_VALUE_MODEL` 於獨立 Holdout 種子（`202640000`–`202640009`、全 6 色共 120 場）對戰 Lv.4 由 65/120（54.2%）升至 77/120（64.2%）、對戰 Lv.3 達 68/120（56.7%）。以 opt-in 保留既有 Lv.5 預設基線時，先前失敗的 8 支錄製局面檔連同 `ai-level5`、`ppo-braverse` 共 10 檔／121 項、`eslint` 與 `build` 全數通過。
 
@@ -1038,6 +1042,8 @@ BS4 五色強化牌組已依 BS3 preset 建立 5 份可匯入 JSON，並提供 `
 
 ## 下一步計畫
 
+2026-12-10 後續依架構稽核計畫，將 `GameState` 的 `*ThisTurn` 欄位收斂為單一 `TurnTrackers` 工廠重置、將 `executeCardEffectCore` 拆解為具 `never` 窮盡檢查的 `EffectHandlerMap`，並移除規則引擎硬編碼卡號。
+
 2026-12-03 依各色最佳權重（紅／黃／紫／藍採 `DEFAULT_LV5_VALUE_MODEL`，綠／黑維持純啟發式上限）整合測試並驗證跨色對局。
 
 2026-12-02 後續可針對綠／黑／藍鏡像擴充 `encodeBraversePpoState` 特徵、執行 3,000+ 場含 Lv.5 對局的自對弈重訓，並於獨立分支重跑完整 `npm test` 確認 opt-in 與預設整合邊界。
@@ -1265,8 +1271,9 @@ BS10 已完成候選匯入、轉接盤點、逐卡 Browser、正式 promote 與�
 
 | 日期 | 概要 |
 | --- | --- |
-| 2026-12-03 | 新增分色 Value Net 路由（`color-value-router.ts`）、`DEFAULT_COLOR_VALUE_MODELS`（300 配對實測 181/300＝60.3%，對 Lv.4 達 82/120＝68.3%）、84 維藍／黑／綠控制特徵、藍牌支援主力餅乾保留、`pending` 補位 Value Net 評分、opt-in `multiTurnRollout` 與多輪殘差自我對弈訓練；定向 Vitest 4 檔／26 項、lint、build 通過。 |
+| 2026-12-10 | 修復 `src/game/turn.ts`：`assertPlaying` 改以 `hasBlockingPending` 與未決 `pendingEffectOrder` 兜底阻擋所有待處理決策，並於回合切換清除 `costRecord`、修剪過期 `effectDamagePreventedUntilTurn`、重置 `cookiesPlacedFromBattleToDeckBottomThisTurn`；補齊回歸測試並通過定向 Vitest 13 檔／218 項、ESLint、`typecheck` 與 `build`。 |
 | 2026-12-04 | 修復 `npm audit` 全數 24 項相依弱點（含 23 項 `devDependencies` 與正式環境 `ws`），升級工具鏈並於 `vite.config.ts` 設定 Rolldown `codeSplitting` 維持首頁載入預算，另清理 `package.json` 縮排。 |
+| 2026-12-03 | 新增分色 Value Net 路由（`color-value-router.ts`）、`DEFAULT_COLOR_VALUE_MODELS`（300 配對實測 181/300＝60.3%，對 Lv.4 達 82/120＝68.3%）、84 維藍／黑／綠控制特徵、藍牌支援主力餅乾保留、`pending` 補位 Value Net 評分、opt-in `multiTurnRollout` 與多輪殘差自我對弈訓練；定向 Vitest 4 檔／26 項、lint、build 通過。 |
 | 2026-12-02 | 分離 `valueModel` 與 PPO Policy Head，新增全階段多色自對弈訓練腳本 `scripts/train-ai-value-net.ts`（1,500 場 `valMse=0.5273`）並匯出 `DEFAULT_LV5_VALUE_MODEL`（opt-in，Holdout 6 色 120 場對 Lv.4 達 77/120、對 Lv.3 達 68/120）；定向 Vitest 10 檔／121 項、lint、build 通過。 |
 | 2026-12-01 | 三波架構與效能優化（PR #133）＋首頁再瘦身：動態切離首頁 demo／AI／tournament 預載、無損壓縮預編譯 runtime 卡池並消除重複 JSON 匯入（首頁預載 JS 總量降至 1,934 KiB）、收緊 bundle 檢查、瘦身 AGENTS.md、補強線上伺服器防護與測試、CI 並行分片與模組化拆分核心檔案。 |
 | 2026-10-18 | PR #125 後續修正社群起始牌組名稱／EXTRA 遺漏與 BS12 預設牌組 storage 寫入例外；45 項定向回歸及完整 Vitest 1,067 檔／21,302 項、typecheck、lint、build 通過，PR #126 Browser Smoke／Gate 通過，CI 待完成。 |

@@ -47,6 +47,13 @@ const assertPlaying = (state: GameState) => {
   if (state.pendingOpponentHandDiscard) {
     throw new GameRuleError('必須先處理對手棄牌。')
   }
+
+  if (
+    hasBlockingPending(state) ||
+    Boolean(state.pendingEffectOrder && !state.pendingEffectOrder.resolvedOrder)
+  ) {
+    throw new GameRuleError('必須先完成目前的待處理決策。')
+  }
 }
 
 /**
@@ -192,8 +199,10 @@ const activateCurrentPlayer = (state: GameState): GameState => {
     cookieLevelsPlayedFromBreakThisTurn: {},
     cookiesPlayedViaSpecialPlayThisTurn: {},
     cookiesPlacedFromBattleToDeckThisTurn: {},
+    cookiesPlacedFromBattleToDeckBottomThisTurn: {},
     arenaCookiesPlacedFromBattleToDeckBottomThisTurn: {},
     extraDeckPlayUsedThisTurn: false,
+    costRecord: undefined,
   }
 }
 
@@ -558,6 +567,11 @@ export const advancePhase = (state: GameState): GameState => {
             ([, turn]) => turn > state.turnNumber,
           ),
         ),
+        effectDamagePreventedUntilTurn: Object.fromEntries(
+          Object.entries(endPhaseState.effectDamagePreventedUntilTurn ?? {}).filter(
+            ([, turn]) => turn > state.turnNumber,
+          ),
+        ),
         attackDisabledUntilTurn: Object.fromEntries(
           Object.entries(endPhaseState.attackDisabledUntilTurn ?? {}).filter(
             ([, turn]) => turn > state.turnNumber,
@@ -616,9 +630,11 @@ export const advancePhase = (state: GameState): GameState => {
         cookieLevelsPlayedFromBreakThisTurn: {},
         cookiesPlayedViaSpecialPlayThisTurn: {},
         cookiesPlacedFromBattleToDeckThisTurn: {},
+        cookiesPlacedFromBattleToDeckBottomThisTurn: {},
         arenaCookiesPlacedFromBattleToDeckBottomThisTurn: {},
         skillUsesThisTurn: [],
         cookiesSetActiveByEffectThisTurn: {},
+        costRecord: undefined,
       }
     }
   }

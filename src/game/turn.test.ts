@@ -565,3 +565,129 @@ describe('end phase effects', () => {
     expect(state.turnNumber).toBe(2)
   })
 })
+
+describe('turn phase blocking and cleanup invariants', () => {
+  it('blocks advancePhase when previously unchecked pending decisions are active', () => {
+    const baseState: GameState = {
+      ...createTurnState(),
+      phase: 'main',
+    }
+
+    const withInspectDeck: GameState = {
+      ...baseState,
+      pendingInspectDeck: {
+        playerId: 'player-one',
+        sourceInstanceId: 'inspect-source',
+        sourceCardName: 'Inspect Source',
+        revealedCards: [item('revealed-1')],
+        lookCount: 1,
+        pickCount: 1,
+      },
+    }
+    expect(() => advancePhase(withInspectDeck)).toThrow('必須先完成目前的待處理決策。')
+
+    const withDrawUpTo: GameState = {
+      ...baseState,
+      pendingDrawUpTo: {
+        playerId: 'player-one',
+        max: 1,
+        sourcePlayerId: 'player-one',
+        sourceInstanceId: 'draw-source',
+        sourceCardName: 'Draw Source',
+      },
+    }
+    expect(() => advancePhase(withDrawUpTo)).toThrow('必須先完成目前的待處理決策。')
+
+    const withFaintEffects: GameState = {
+      ...baseState,
+      pendingFaintEffects: [
+        {
+          sourcePlayerId: 'player-one',
+          sourceInstanceId: 'faint-source',
+          sourceCardName: 'Faint Source',
+          effect: { kind: 'draw', amount: 1 },
+          context: {
+            sourcePlayerId: 'player-one',
+            sourceInstanceId: 'faint-source',
+          },
+        },
+      ],
+    }
+    expect(() => advancePhase(withFaintEffects)).toThrow('必須先完成目前的待處理決策。')
+
+    const withEffectOrder: GameState = {
+      ...baseState,
+      pendingEffectOrder: {
+        playerId: 'player-one',
+        items: [
+          {
+            id: 'faint-a',
+            kind: 'faint-effect',
+            sourcePlayerId: 'player-one',
+            sourceInstanceId: 'faint-source-a',
+            sourceCardName: 'Faint A',
+          },
+          {
+            id: 'faint-b',
+            kind: 'faint-effect',
+            sourcePlayerId: 'player-one',
+            sourceInstanceId: 'faint-source-b',
+            sourceCardName: 'Faint B',
+          },
+        ],
+      },
+    }
+    expect(() => advancePhase(withEffectOrder)).toThrow('必須先完成目前的待處理決策。')
+  })
+
+  it('clears costRecord, prunes expired effectDamagePreventedUntilTurn, and resets cookiesPlacedFromBattleToDeckBottomThisTurn across turn transitions', () => {
+    const endState: GameState = {
+      ...createTurnState(),
+      turnNumber: 2,
+      phase: 'end',
+      costRecord: {
+        hpTrashCookieInstanceId: 'source-cookie',
+        hpTrashTopCardInstanceId: 'hp-top',
+        hpTrashTopCardType: 'item',
+      },
+      effectDamagePreventedUntilTurn: {
+        'expired-past': 1,
+        'expired-current': 2,
+        'active-next': 3,
+        'active-future': 4,
+      },
+      cookiesPlacedFromBattleToDeckBottomThisTurn: {
+        'player-one': true,
+      },
+      arenaCookiesPlacedFromBattleToDeckBottomThisTurn: {
+        'player-one': true,
+      },
+    }
+
+    const nextActive = advancePhase(endState)
+    expect(nextActive.phase).toBe('active')
+    expect(nextActive.turnNumber).toBe(3)
+    expect(nextActive.costRecord).toBeUndefined()
+    expect(nextActive.effectDamagePreventedUntilTurn).toEqual({
+      'active-next': 3,
+      'active-future': 4,
+    })
+    expect(nextActive.cookiesPlacedFromBattleToDeckBottomThisTurn).toEqual({})
+    expect(nextActive.arenaCookiesPlacedFromBattleToDeckBottomThisTurn).toEqual({})
+
+    const pollutedActive: GameState = {
+      ...nextActive,
+      costRecord: {
+        revealedHandSourceInstanceId: 'hand-source',
+        revealedHandCardInstanceIds: ['hand-1'],
+      },
+      cookiesPlacedFromBattleToDeckBottomThisTurn: {
+        'player-two': true,
+      },
+    }
+    const afterActive = advancePhase(pollutedActive)
+    expect(afterActive.phase).toBe('draw')
+    expect(afterActive.costRecord).toBeUndefined()
+    expect(afterActive.cookiesPlacedFromBattleToDeckBottomThisTurn).toEqual({})
+  })
+})
