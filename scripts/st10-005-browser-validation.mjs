@@ -45,7 +45,7 @@ if (!process.env.BRAVERSE_BASE_URL) {
   const inputs = [
     'src/game/demo.ts', 'src/game/st10-005-demo.ts', 'src/game/commands.ts',
     'src/game/generated-card-pool.ts', 'src/hooks/usePendingEffect.ts',
-    'src/components/effects/EffectPanel.tsx', 'src/components/battle/PendingDecisionModals.tsx',
+    'src/components/effects/EffectPanel.tsx', 'src/components/battle/PendingDecisionModalHost.tsx',
   ].map(path => resolve(root, path)).filter(existsSync)
   const stale = inputs.filter(path => statSync(path).mtimeMs > buildTime)
   if (stale.length) throw new Error(`dist/index.html is older than ST10-005 sources; build required: ${stale.join(', ')}`)

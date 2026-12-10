@@ -60,7 +60,7 @@ if (!process.env.BRAVERSE_BASE_URL) {
   const inputs = [
     'src/game/demo.ts', 'src/game/st10-009-demo.ts', 'src/game/commands.ts',
     'src/game/effects/execute.ts', 'src/game/skills.ts', 'src/game/generated-card-pool.ts',
-    'src/hooks/useMatchController.ts', 'src/components/battle/PendingDecisionModals.tsx',
+    'src/hooks/useMatchController.ts', 'src/components/battle/PendingDecisionModalHost.tsx',
     'src/components/effects/EffectPanel.tsx',
   ].map(path => resolve(root, path)).filter(existsSync)
   const stale = inputs.filter(path => statSync(path).mtimeMs > buildTime)

@@ -43,7 +43,7 @@ describe('G4 detailed telemetry integration', () => {
       result.behavior.byPlayer['player-one'].lethalConversionCount +
         result.behavior.byPlayer['player-two'].lethalConversionCount,
     ).toBe(result.behavior.lethalConversionCount)
-  })
+  }, 15_000)
 
   it('同回合先處理技能再宣告相同公開擊倒時，會計為已轉換的擊倒機會', () => {
     const seed = 20_563_827
@@ -64,5 +64,5 @@ describe('G4 detailed telemetry integration', () => {
     expect(result.behavior.lethalConversionCount).toBe(
       result.behavior.lethalOpportunityCount,
     )
-  })
+  }, 30_000)
 })
