@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import {
   ArrowRight,
   Check,
@@ -19,13 +19,11 @@ import {
   type GuidedPhaseId,
 } from './GuidedPhaseSteps'
 import type { PendingEffect } from './effectUiTypes'
-import type { OptionalCostAttackModalProps } from '../modals/PendingDecisionModals'
+import {
+  OptionalCostAttackModal,
+  type OptionalCostAttackModalProps,
+} from '../modals/OptionalCostAttackModal'
 import './EffectPanel.css'
-
-const OptionalCostAttackModal = lazy(async () => {
-  const module = await import('../modals/PendingDecisionModals')
-  return { default: module.OptionalCostAttackModal }
-})
 
 export interface EffectPanelProps {
   pendingEffect: PendingEffect | null
@@ -830,12 +828,10 @@ function EffectPanelContent({
             </div>
           )}
           <div className="effect-panel-guided-content">
-            <Suspense fallback={null}>
-              <OptionalCostAttackModal
-                {...optionalCostAttack}
-                embedded
-              />
-            </Suspense>
+            <OptionalCostAttackModal
+              {...optionalCostAttack}
+              embedded
+            />
           </div>
         </div>
       </>
