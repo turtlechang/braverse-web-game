@@ -1,3 +1,4 @@
+@layer components {
 .remote-action-banner {
   position: absolute;
   z-index: 40;
@@ -227,4 +228,5 @@
     transform: scale(1.1);
     transform-origin: center;
   }
+}
 }

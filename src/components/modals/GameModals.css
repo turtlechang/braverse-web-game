@@ -1,3 +1,4 @@
+@layer components {
 .modal-backdrop {
   position: fixed;
   z-index: 100;
@@ -2859,3 +2860,4 @@
 .pause-modal .pause-diagnostics-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; min-height: 32px; margin: 0; padding: 0; background: none; color: #9ab4cb; font-size: 12px; font-weight: 500; text-align: left; }
 .pause-diagnostics-toggle svg { width: 15px; height: 15px; transition: transform .15s; }
 .pause-diagnostics-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+}

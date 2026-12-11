@@ -1,3 +1,4 @@
+@layer components {
 .optional-cost-attack-modal {
   width: min(760px, 100%);
   padding-bottom: 80px;
@@ -572,4 +573,5 @@
   .draw-up-to-option-hint {
     font-size: 0.62rem;
   }
+}
 }

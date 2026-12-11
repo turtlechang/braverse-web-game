@@ -1,3 +1,4 @@
+@layer components {
 .effect-panel {
   position: relative;
   width: min(860px, calc(100vw - 48px));
@@ -728,4 +729,5 @@
     bottom: 12px;
     right: 12px;
   }
+}
 }

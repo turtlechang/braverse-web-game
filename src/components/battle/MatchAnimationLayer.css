@@ -1,3 +1,4 @@
+@layer components {
 .match-animation-layer { position: absolute; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; }
 .match-animation-object { position: absolute; left: 0; top: 0; width: clamp(56px, 6vw, 94px); transform: translate(var(--to-x),var(--to-y)) translate(-50%,-50%); filter: drop-shadow(0 5px 9px #0008); }
 .match-animation-object .card-face { width: 100%; aspect-ratio: 5 / 7; border-radius: 8px; overflow: hidden; }
@@ -46,3 +47,4 @@
 .match-animation-banner.kind-finish::after { content: '✦ · ✧ · ✦'; position: absolute; left: 25%; right: 25%; top: 35%; font-size: 42px; letter-spacing: 24px; animation: match-victory-sparks var(--motion-duration,1000ms) ease-out both; }
 @keyframes match-victory-sparks { from { opacity: 0; transform: translateY(40px) scale(.6); } 30% { opacity: 1; } to { opacity: 0; transform: translateY(-45px) scale(1.2); } }
 .game-shell[data-motion="reduced"] *, .game-shell[data-motion="reduced"] *::before, .game-shell[data-motion="reduced"] *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+}

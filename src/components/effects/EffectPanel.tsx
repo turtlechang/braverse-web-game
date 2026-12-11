@@ -22,7 +22,7 @@ import type { PendingEffect } from './effectUiTypes'
 import {
   OptionalCostAttackModal,
   type OptionalCostAttackModalProps,
-} from '../modals/PendingDecisionModals'
+} from '../modals/OptionalCostAttackModal'
 import './EffectPanel.css'
 
 export interface EffectPanelProps {

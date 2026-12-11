@@ -1,3 +1,4 @@
+@layer components {
 /* Shared local/online tabletop polish, after the responsive geometry rules. */
 :root[data-theme="tactical-clean"] .game-shell {
   background: radial-gradient(ellipse at 50% 40%, #183b5d, transparent 72%),
@@ -212,4 +213,5 @@
     font-size: 11px;
   }
 
+}
 }

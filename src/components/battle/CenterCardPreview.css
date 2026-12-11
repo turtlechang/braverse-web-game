@@ -1,3 +1,4 @@
+@layer components {
 .center-card-preview {
   position: absolute;
   z-index: 26;
@@ -64,4 +65,5 @@
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
   }
+}
 }
