@@ -2243,4 +2243,82 @@ describe('EffectPanel', () => {
       act(() => root.unmount())
     }
   })
+
+  it('warns before paying a non-empty cost when optional min=0 target selection has 0 selected', async () => {
+    const effect: CardEffect = {
+      kind: 'damage',
+      amount: 1,
+      target: { side: 'opponent', min: 0, max: 1 },
+    }
+    const payment = createCookieCard(50)
+    const target = createCookieCard(51)
+    const pendingZero = createPendingEffect({
+      skillActivated: false,
+      effects: [effect],
+      selectedTargetIds: [],
+      selectedPaymentIds: [payment.instanceId],
+      skill: {
+        trigger: 'activate',
+        oncePerTurn: false,
+        yourTurn: true,
+        restSource: false,
+        cost: { energy: { red: 1 } },
+        text: 'Deal 1 damage to up to 1 opponent Cookie.',
+        effects: [effect],
+      },
+    })
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    try {
+      await act(() =>
+        root.render(
+          <EffectPanel
+            pendingEffect={pendingZero}
+            currentEffect={effect}
+            effectHistory={[]}
+            paymentCandidates={[payment]}
+            selectedPaymentIds={new Set([payment.instanceId])}
+            energyPaymentValid
+            candidateCards={[target]}
+            onToggleCandidate={vi.fn()}
+            onConfirm={vi.fn()}
+            onSkip={vi.fn()}
+          />,
+        ),
+      )
+      // Advance from energy phase to target phase
+      await act(() =>
+        container.querySelector<HTMLButtonElement>('.effect-panel-primary-action')!.click(),
+      )
+      expect(
+        container.querySelector('[data-testid="effect-zero-target-warning"]'),
+      ).not.toBeNull()
+
+      // Selecting a target clears the warning
+      await act(() =>
+        root.render(
+          <EffectPanel
+            pendingEffect={{
+              ...pendingZero,
+              selectedTargetIds: [target.instanceId],
+            }}
+            currentEffect={effect}
+            effectHistory={[]}
+            paymentCandidates={[payment]}
+            selectedPaymentIds={new Set([payment.instanceId])}
+            energyPaymentValid
+            candidateCards={[target]}
+            onToggleCandidate={vi.fn()}
+            onConfirm={vi.fn()}
+            onSkip={vi.fn()}
+          />,
+        ),
+      )
+      expect(
+        container.querySelector('[data-testid="effect-zero-target-warning"]'),
+      ).toBeNull()
+    } finally {
+      await act(() => root.unmount())
+    }
+  })
 })

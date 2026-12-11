@@ -25,6 +25,7 @@ import { deckChoiceLabel } from './components/gameUiLabels'
 import { EffectPanel } from './components/effects/EffectPanel'
 import { getOptionalCostAttackPrompt } from './components/modals/optionalCostAttackPrompt'
 import { StatusToast } from './components/panels/InteractionOverlays'
+import { ResolutionBreadcrumb } from './components/panels/ResolutionBreadcrumb'
 import {
   BattleLogReviewModal,
   BattleLogSidebar,
@@ -42,6 +43,7 @@ import { useHandSelectionDismissal } from './hooks/useHandSelectionDismissal'
 import { deriveInteractionLocked } from './hooks/deriveInteractionLocked'
 import { useFlipCardPreview } from './hooks/useFlipCardPreview'
 import { useAttentionIndicator } from './hooks/useAttentionIndicator'
+import { useAutoPassDefense } from './hooks/useAutoPassDefense'
 import { deriveAttentionState } from './components/panels/attentionState'
 import { downloadBattleReplay } from './components/downloadBattleReplay'
 // Import the browser-safe trace module directly.  The contracts barrel also
@@ -413,6 +415,20 @@ function App({ initialTestState = null }: AppProps) {
     isPlayerTurn,
   })
   useAttentionIndicator(isPlayerTurn, screen === 'battle')
+  const autoPassDefense = useAutoPassDefense({
+    game: match.game,
+    viewerPlayerId: match.viewerPlayerId,
+    disabled:
+      screen !== 'battle' ||
+      match.animations.isPlaying ||
+      Boolean(
+        match.selectedTrapId ||
+          match.selectedBlockerId ||
+          match.selectedAttackResponseId ||
+          match.pendingResponseMode,
+      ),
+    dispatch: match.dispatch,
+  })
 
   const gameResult = match.game.result
   const resultWinnerName = gameResult
@@ -668,6 +684,12 @@ function App({ initialTestState = null }: AppProps) {
       />
 
       <StatusToast message={match.message} />
+      {!match.animations.isPlaying && (
+        <ResolutionBreadcrumb
+          game={match.game}
+          viewerPlayerId={match.viewerPlayerId}
+        />
+      )}
 
       <BattleLogSidebar
         entries={match.game.commandLog ?? []}
@@ -744,6 +766,8 @@ function App({ initialTestState = null }: AppProps) {
           if (pending.pendingEffect || faintActive) return
           match.handleAdvancePhase()
         }}
+        autoPassDefense={autoPassDefense.enabled}
+        onToggleAutoPassDefense={autoPassDefense.toggle}
       />
 
       {ai.simulationResults && (

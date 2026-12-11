@@ -2884,3 +2884,34 @@
     box-shadow: 0 0 14px rgba(0, 143, 255, 0.24);
   }
 }
+
+.zone-danger-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill, 999px);
+  font-size: 0.62rem;
+  font-weight: var(--font-weight-bold, 700);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.zone-danger-badge.is-break {
+  background: var(--color-danger-soft, rgba(255, 107, 107, 0.22));
+  border: 1px solid var(--color-danger, #ff6b6b);
+  color: #ffd4d4;
+}
+
+.zone-danger-badge.is-deck {
+  background: var(--color-accent-soft, rgba(243, 185, 55, 0.22));
+  border: 1px solid var(--color-accent, #f3b937);
+  color: var(--color-accent-strong, #ffcf49);
+}
+
+.deck-zone[data-deck-danger="true"] .resource-summary {
+  border-color: var(--color-accent, #f3b937);
+}
+
+.break-zone[data-break-danger="true"] .break-summary {
+  border-color: var(--color-danger, #ff6b6b);
+}

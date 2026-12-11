@@ -9,6 +9,8 @@
 
 ## 開發背景
 
+2026-12-11 依 TCG 玩家體驗評審落地四項純 UI／UX 降噪與防呆強化（零規則引擎異動）：新增巢狀結算麵包屑（`ResolutionBreadcrumb`）、`EffectPanel` 零目標空付代價警示、換回合自動重置之防禦回應自動略過開關（`useAutoPassDefense`），以及 `BattleRow` 牌庫 Refresh（`<= 6`）與 Break LV.10（`>= 7`）警戒徽章。
+
 2026-12-10 實作線上對戰 **45 秒斷線重連寬限期** 與伺服器連線生命週期加固：建房／加房簽發高熵 `reconnectToken` 並以 `timingSafeEqual` 驗密，非預期斷線保留房間與快照、用戶端指數退避自動重連並顯示非阻塞狀態提示；同步修補 `destroyRoom` 雙方 socket 清理、`pruneIdleRooms` `'room-expired'` 原因、`setPublicIntent` 注入時鐘與 `shutdown` 強制退出逾時。
 
 2026-12-10 規則引擎架構稽核發現 `src/game/turn.ts` 四項狀態不變量缺口：`assertPlaying` 僅檢查 6 個 `pending*` 欄位而遺漏 11+ 個阻塞決策，`costRecord`、`effectDamagePreventedUntilTurn` 過期條目與 `cookiesPlacedFromBattleToDeckBottomThisTurn` 未於回合切換時清理或重置；先行執行低風險止血修復與回歸測試（PR #142）。
@@ -25,6 +27,7 @@
 
 ## 目前進度
 
+- **2026-12-11 TCG 玩家體驗與防呆強化**：新增 `ResolutionBreadcrumb`（離線／線上共用巢狀結算進度條）、`EffectPanel` 零目標空付代價警示、`useAutoPassDefense` 本回合自動略過防禦回應開關（換回合自動關閉），以及 `BattleRow` 牌庫 `<= 6`（即將 Refresh）與休息區 `>= 7`（接近 LV.10）警戒徽章；通過定向 Vitest 6 檔／147 項、ESLint（0 warnings）、`typecheck`、`build` 與 `check:bundle`。
 - **2026-12-10 線上對戰 45 秒斷線重連寬限期與伺服器加固**：協定擴充 `reconnect-room`／`session-issued`／`opponent-reconnecting`／`opponent-reconnected` 與 `'room-expired'`；伺服器以 `timingSafeEqual` 驗證 `reconnectToken`、回補開局／對局與 `publicIntent` 快照並以 `destroyRoom` 清除雙方連線與計時器；用戶端 `useOnlineMatch` 新增 `'reconnecting'` 指數退避自動重連與 10 秒 `syncing` 逾時自癒。通過定向 Vitest 13 檔／150 項、ESLint（0 warnings）、`typecheck`、`build` 與 `check:bundle`。
 - **2026-12-10 `src/game/turn.ts` 阻塞檢查與回合清理止血修復（PR #142）**：`assertPlaying` 保留既有 6 組明確錯誤訊息並補上 `hasBlockingPending(state)` 與未決 `pendingEffectOrder` 兜底阻擋；`activateCurrentPlayer` 與 `case 'end'` 同步清除 `costRecord` 與重置 `cookiesPlacedFromBattleToDeckBottomThisTurn`，並於 `case 'end'` 依 `turn > state.turnNumber` 修剪過期 `effectDamagePreventedUntilTurn`。新增回歸測試並通過定向 Vitest 13 檔／218 項（`turn.test.ts` 13/13）、修改檔 ESLint（0 warnings）、`npm run typecheck` 與 `npm run build`。
 - **2026-12-04 衛生整理與跨平台清理**：歸檔 `README.md` 歷史長文至 [docs/audit-history/readme-history-2026-10.md](docs/audit-history/readme-history-2026-10.md)；將 `package.json` 6 處 `set VAR=val&&` 腳本改為跨平台 CLI 參數；將 `src/components/battle/PendingDecisionModals.tsx` 重命名為 `PendingDecisionModalHost.tsx` 消除同名衝突。
@@ -116,6 +119,7 @@ npm run cards:analyze:bs3-candidate
 
 | 日期 | 概要 |
 | --- | --- |
+| 2026-12-11 | 新增 4 項 TCG 玩家體驗強化：巢狀結算麵包屑（`ResolutionBreadcrumb`）、`EffectPanel` 零目標空付代價警示、本回合自動略過防禦回應開關（`useAutoPassDefense`），以及 `BattleRow` Deck Refresh（`<= 6`）／Break LV.10（`>= 7`）警戒徽章；定向 Vitest 6 檔／147 項、ESLint、`typecheck`、`build`、`check:bundle` 通過。 |
 | 2026-12-10 | 新增線上對戰 45 秒斷線重連寬限期（`reconnectToken`、`reconnect-room`、開局／對局與 `publicIntent` 快照回補、用戶端指數退避自動重連與 10 秒 `syncing` 逾時自癒）與伺服器連線清理加固（定向 Vitest 13 檔／150 項、ESLint、`typecheck`、`build`、`check:bundle` 通過）；另完成 `src/game/turn.ts` `assertPlaying` 阻塞檢查與回合清理止血修復（PR #142）。 |
 | 2026-12-04 | 歸檔 `README.md` 歷史紀錄至 `docs/audit-history/`、改寫 `package.json` 6 處 Windows-only 腳本為跨平台 CLI 參數，並將 `battle/PendingDecisionModals.tsx` 重命名為 `PendingDecisionModalHost.tsx` 消除同名衝突。 |
 | 2026-12-04 | 修復 `npm audit` 全數 24 項相依弱點（含 23 項 `devDependencies` 與正式環境 `ws`），升級工具鏈並於 `vite.config.ts` 設定 Rolldown `codeSplitting` 維持首頁載入預算，另清理 `package.json` 縮排（PR #136）。 |
