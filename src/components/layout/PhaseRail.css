@@ -1,3 +1,4 @@
+@layer components {
 .phase-rail {
   position: absolute;
   z-index: 15;
@@ -256,7 +257,6 @@
     display: none;
   }
 }
-
 .auto-pass-defense-toggle {
   width: 100%;
   min-height: 30px;
@@ -276,4 +276,5 @@
   background: var(--color-accent-soft, rgba(243, 185, 55, 0.22));
   color: var(--color-accent-strong, #ffcf49);
   font-weight: var(--font-weight-semibold, 600);
+}
 }

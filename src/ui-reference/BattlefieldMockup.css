@@ -1,3 +1,4 @@
+@layer components {
 .mock-bf-root,
 :root[data-theme="tactical-clean"] .mock-bf-root {
   isolation: isolate;
@@ -478,4 +479,5 @@
     font-weight: 800;
     letter-spacing: 0.04em;
   }
+}
 }

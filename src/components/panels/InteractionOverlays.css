@@ -1,3 +1,4 @@
+@layer components {
 .card-preview-panel {
   position: absolute;
   z-index: 28;
@@ -167,4 +168,5 @@
     background: rgba(2, 18, 49, 0.92);
     box-shadow: 0 12px 24px rgba(1, 8, 28, 0.36);
   }
+}
 }

@@ -1,3 +1,4 @@
+@layer overrides {
 /* Shared navy presentation: cards and actions retain priority over decoration. */
 :root { --ux-ink: #e7eef8; --ux-muted: #b0c2d6; --ux-border: #496079; --ux-focus: #f5d78a; }
 .deck-editor-page { grid-template-columns: minmax(0, 1fr); }
@@ -31,3 +32,4 @@
   .deck-editor-page .deck-editor-page-header-copy { gap: 10px; }
 }
 @media (max-width: 680px) { .main-menu-master-duel .main-menu-md-ai { grid-template-columns: 1fr; } }
+}

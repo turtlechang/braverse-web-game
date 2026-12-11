@@ -1,3 +1,4 @@
+@layer components {
 .attack-preview-overlay {
   position: absolute;
   z-index: 25;
@@ -48,4 +49,5 @@
   .attack-preview-svg line {
     animation: none;
   }
+}
 }

@@ -1,3 +1,4 @@
+@layer components {
 .online-activity-toggle {
   position: absolute;
   z-index: 30;
@@ -359,4 +360,5 @@
   .online-activity-list li:nth-child(n + 3) {
     display: none;
   }
+}
 }

@@ -21,15 +21,13 @@ import {
   isBs8CandidateStagingDeck,
   validateBs8CandidateStagingDeck,
   type AiLevel,
+  type DeckChoice,
+  type GameState,
 } from '../../game/core'
 import {
   type BuiltInDeckChoice,
 } from '../../game/starter-deck'
 import { getStarterDeckDraftRecipe } from './starter-deck-draft'
-import type { useMatchController } from '../../hooks/useMatchController'
-import type { usePendingEffect } from '../../hooks/usePendingEffect'
-import type { useAiTurn } from '../../hooks/useAiTurn'
-import type { useMatchDialogs } from '../../hooks/useMatchDialogs'
 
 const TestScenarioModal = lazy(async () => {
   const module = await import('../modals/TestScenarioModal')
@@ -65,23 +63,22 @@ type DeckEditorReturnView = 'main-menu' | 'my-decks'
 export interface MenuScreenProps {
   aiLevel: AiLevel
   onSelectAiLevel: (level: AiLevel) => void
-  dialogs: ReturnType<typeof useMatchDialogs>
-  pending: ReturnType<typeof usePendingEffect>
-  ai: ReturnType<typeof useAiTurn>
-  match: ReturnType<typeof useMatchController>
-  setSelectedHandCardId: (id: string | null) => void
-  onEnterBattle: () => void
+  onStartDeckBattle: (
+    playerDeck: DeckChoice,
+    customDeck?: CustomDeck,
+    aiDeck?: BuiltInDeckChoice,
+  ) => void
+  onStartScenarioBattle: (
+    scenarioState: GameState,
+    message: string,
+  ) => void
 }
 
 export function MenuScreen({
   aiLevel,
   onSelectAiLevel,
-  dialogs,
-  pending,
-  ai,
-  match,
-  setSelectedHandCardId,
-  onEnterBattle,
+  onStartDeckBattle,
+  onStartScenarioBattle,
 }: MenuScreenProps) {
   const [savedDecks, setSavedDecks] = useState<CustomDeck[]>(() =>
     isLocalTestStateRoute ? [] : installBs12DeckPresets(),
@@ -206,28 +203,18 @@ export function MenuScreen({
       return
     }
 
-    setSelectedHandCardId(null)
-    dialogs.closeResourcePopover()
-    pending.resetEffectContext()
-    ai.resetAiCounts()
-    match.handleDeckSelection(
+    setBattleEntryError(null)
+    onStartDeckBattle(
       'custom',
       selectedCustomDeck,
       aiDeckChoice === 'random' ? undefined : aiDeckChoice,
     )
-    setBattleEntryError(null)
-    onEnterBattle()
   }
 
-  const startTestScenario = (scenarioState: Parameters<typeof match.loadScenarioState>[0]) => {
-    setSelectedHandCardId(null)
-    dialogs.closeResourcePopover()
-    pending.resetEffectContext()
-    ai.resetAiCounts()
-    match.loadScenarioState(scenarioState, '測試對局已載入，可直接發動技能或攻擊。')
+  const startTestScenario = (scenarioState: GameState) => {
     setShowTestScenario(false)
     setBattleEntryError(null)
-    onEnterBattle()
+    onStartScenarioBattle(scenarioState, '測試對局已載入，可直接發動技能或攻擊。')
   }
 
   return (
@@ -248,14 +235,9 @@ export function MenuScreen({
           }}
           onStartBattle={startBattleFromMenu}
           onStartPractice={() => {
-            setSelectedHandCardId(null)
-            dialogs.closeResourcePopover()
-            pending.resetEffectContext()
-            ai.resetAiCounts()
             onSelectAiLevel(1)
-            match.handleDeckSelection('red', undefined, 'red')
             setBattleEntryError(null)
-            onEnterBattle()
+            onStartDeckBattle('red', undefined, 'red')
           }}
           onOpenOnlineMatch={() => setShowOnlineMatch(true)}
           onOpenTestScenario={() => setShowTestScenario(true)}

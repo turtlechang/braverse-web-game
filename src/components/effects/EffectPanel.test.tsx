@@ -846,37 +846,40 @@ describe('EffectPanel', () => {
     act(() => root.unmount())
   })
 
-  it('embeds optional attack cost choices in the shared effect prompt', () => {
+  it('embeds optional attack cost choices in the shared effect prompt', async () => {
     const hand = createItemCard(10)
     const support = createSupportCard(11, 'blue')
     const target = createCookieCard(12)
     const container = document.createElement('div')
     const root = createRoot(container)
-    act(() => root.render(
-      <EffectPanel
-        pendingEffect={null}
-        currentEffect={null}
-        effectHistory={[]}
-        onConfirm={() => undefined}
-        onSkip={() => undefined}
-        optionalCostAttack={{
-          sourceCard: createCookieCard(13),
-          sourceCardName: 'Tiramisu Cookie',
-          effectText: 'Pay to deal damage.',
-          discardHandCost: 1,
-          energyCostTotal: 1,
-          playerHand: [hand],
-          supportCandidates: [{ card: support, instanceId: support.instanceId }],
-          targetCandidates: [{ card: target, instanceId: target.instanceId }],
-          needsTarget: true,
-          targetMin: 1,
-          targetMax: 1,
-          targetLabel: '對手餅乾',
-          onSkip: () => undefined,
-          onPay: () => undefined,
-        }}
-      />,
-    ))
+    await act(async () => {
+      root.render(
+        <EffectPanel
+          pendingEffect={null}
+          currentEffect={null}
+          effectHistory={[]}
+          onConfirm={() => undefined}
+          onSkip={() => undefined}
+          optionalCostAttack={{
+            sourceCard: createCookieCard(13),
+            sourceCardName: 'Tiramisu Cookie',
+            effectText: 'Pay to deal damage.',
+            discardHandCost: 1,
+            energyCostTotal: 1,
+            playerHand: [hand],
+            supportCandidates: [{ card: support, instanceId: support.instanceId }],
+            targetCandidates: [{ card: target, instanceId: target.instanceId }],
+            needsTarget: true,
+            targetMin: 1,
+            targetMax: 1,
+            targetLabel: '對手餅乾',
+            onSkip: () => undefined,
+            onPay: () => undefined,
+          }}
+        />,
+      )
+      await import('../modals/PendingDecisionModals')
+    })
 
     expect(container.querySelectorAll('.modal-backdrop')).toHaveLength(1)
     expect(container.querySelector('.optional-cost-attack-inline')).not.toBeNull()
@@ -887,7 +890,7 @@ describe('EffectPanel', () => {
     act(() => root.unmount())
   })
 
-  it('minimizes and restores an embedded optional attack prompt', () => {
+  it('minimizes and restores an embedded optional attack prompt', async () => {
     const optionalCostAttack = {
       sourceCard: createCookieCard(13),
       sourceCardName: 'Tiramisu Cookie',
@@ -906,16 +909,19 @@ describe('EffectPanel', () => {
     }
     const container = document.createElement('div')
     const root = createRoot(container)
-    act(() => root.render(
-      <EffectPanel
-        pendingEffect={null}
-        currentEffect={null}
-        effectHistory={[]}
-        onConfirm={() => undefined}
-        onSkip={() => undefined}
-        optionalCostAttack={optionalCostAttack}
-      />,
-    ))
+    await act(async () => {
+      root.render(
+        <EffectPanel
+          pendingEffect={null}
+          currentEffect={null}
+          effectHistory={[]}
+          onConfirm={() => undefined}
+          onSkip={() => undefined}
+          optionalCostAttack={optionalCostAttack}
+        />,
+      )
+      await import('../modals/PendingDecisionModals')
+    })
 
     expect(container.querySelector('.minimize-reveal')).not.toBeNull()
     act(() => {

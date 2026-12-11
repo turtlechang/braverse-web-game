@@ -1,3 +1,4 @@
+@layer components {
 .card-face {
   position: relative;
   width: 100px;
@@ -243,4 +244,5 @@ button.card-face {
   .card-badges {
     right: -5px;
   }
+}
 }

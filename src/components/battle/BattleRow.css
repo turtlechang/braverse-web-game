@@ -1,3 +1,4 @@
+@layer components {
 .battle-row {
   position: relative;
   min-width: 0;
@@ -2884,7 +2885,6 @@
     box-shadow: 0 0 14px rgba(0, 143, 255, 0.24);
   }
 }
-
 .zone-danger-badge {
   display: inline-block;
   margin-top: 2px;
@@ -2914,4 +2914,5 @@
 
 .break-zone[data-break-danger="true"] .break-summary {
   border-color: var(--color-danger, #ff6b6b);
+}
 }
