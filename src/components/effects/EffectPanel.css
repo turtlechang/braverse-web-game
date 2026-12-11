@@ -730,4 +730,14 @@
     right: 12px;
   }
 }
+.effect-zero-target-warning {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--color-accent, #f3b937);
+  background: var(--color-accent-soft, rgba(243, 185, 55, 0.18));
+  color: var(--color-text-primary, #f7fbff);
+  font-size: var(--font-size-xs, 0.78rem);
+  line-height: 1.45;
+}
 }

@@ -257,4 +257,24 @@
     display: none;
   }
 }
+.auto-pass-defense-toggle {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--color-border-subtle, rgba(126, 231, 240, 0.25));
+  background: rgba(7, 22, 47, 0.72);
+  color: var(--color-text-muted, rgba(223, 239, 255, 0.8));
+  font-size: 0.68rem;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.auto-pass-defense-toggle.is-active {
+  border-color: var(--color-accent, #f3b937);
+  background: var(--color-accent-soft, rgba(243, 185, 55, 0.22));
+  color: var(--color-accent-strong, #ffcf49);
+  font-weight: var(--font-weight-semibold, 600);
+}
 }

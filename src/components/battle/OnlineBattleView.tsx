@@ -20,6 +20,7 @@ import { useHandSelectionDismissal } from '../../hooks/useHandSelectionDismissal
 import { deriveInteractionLocked } from '../../hooks/deriveInteractionLocked'
 import { useFlipCardPreview } from '../../hooks/useFlipCardPreview'
 import { useAttentionIndicator } from '../../hooks/useAttentionIndicator'
+import { useAutoPassDefense } from '../../hooks/useAutoPassDefense'
 import { downloadBattleReplay } from '../downloadBattleReplay'
 import { deriveAttentionState } from '../panels/attentionState'
 import { BattleTable } from './BattleTable'
@@ -27,6 +28,7 @@ import type { BattleRowProps } from './BattleRow'
 import { PhaseRail } from '../layout/PhaseRail'
 import { findCardInGame } from './publicCardLookup'
 import { StatusToast } from '../panels/InteractionOverlays'
+import { ResolutionBreadcrumb } from '../panels/ResolutionBreadcrumb'
 import { RemoteActionBanner } from '../panels/RemoteActionBanner'
 import { OnlineActivityFeed } from '../panels/OnlineActivityFeed'
 import { BattleLogReviewModal } from '../panels/BattleLogSidebar'
@@ -308,6 +310,21 @@ export function OnlineBattleView({
     isPlayerTurn,
   })
   useAttentionIndicator(isPlayerTurn, true)
+  const autoPassDefense = useAutoPassDefense({
+    game,
+    viewerPlayerId,
+    disabled:
+      match.animations.isPlaying ||
+      connectionMode === 'syncing' ||
+      reconnecting ||
+      Boolean(
+        match.selectedTrapId ||
+          match.selectedBlockerId ||
+          match.selectedAttackResponseId ||
+          match.pendingResponseMode,
+      ),
+    dispatch: match.dispatch,
+  })
 
   useEffect(() => {
     sendAttackSelection({
@@ -683,6 +700,9 @@ export function OnlineBattleView({
       <div className="board-texture" />
 
       <StatusToast message={commandRejectedReason ?? match.message} />
+      {!match.animations.isPlaying && (
+        <ResolutionBreadcrumb game={game} viewerPlayerId={viewerPlayerId} />
+      )}
       {(reconnecting || opponentReconnecting) && (
         <div
           className="online-reconnect-banner"
@@ -775,6 +795,8 @@ export function OnlineBattleView({
           if (pending.pendingEffect || pending.faintActive) return
           match.handleAdvancePhase()
         }}
+        autoPassDefense={autoPassDefense.enabled}
+        onToggleAutoPassDefense={autoPassDefense.toggle}
       />
 
       {openingSnapshot && !match.animations.isPlaying && (

@@ -180,6 +180,8 @@ export function BattleRow({
   const breakLevel = getBreakAreaLevel(game, playerId)
   const breakLevelBand =
     breakLevel >= 10 ? 'critical' : breakLevel >= 8 ? 'danger' : breakLevel >= 6 ? 'caution' : 'safe'
+  const isBreakDanger = breakLevel >= 7
+  const isDeckDanger = player.deck.length <= 6
   // 攻擊能量選擇沿用原本的緊湊堆疊排版，不套用付款展開；其餘
   // 技能／代價／陷阱付款維持展開以保留完整點擊區（U2）。
   const isAttackPaymentActive = attackPaymentTargetIds.size > 0
@@ -360,11 +362,23 @@ export function BattleRow({
     >
       <div className="side-zones">
         {position === 'top' && extraZone}
-        <div className="break-zone resource-dock">
+        <div
+          className="break-zone resource-dock"
+          data-break-danger={isBreakDanger ? 'true' : undefined}
+        >
         <div className="zone-heading" data-level-band={breakLevelBand}>
           <span>休息</span>
           <strong>LV. {breakLevel}/10</strong>
           <b>{player.breakArea.length} 張</b>
+          {isBreakDanger && (
+            <span
+              className="zone-danger-badge is-break"
+              data-testid="break-danger-badge"
+              title="休息區接近 LV.10 敗北門檻"
+            >
+              警戒
+            </span>
+          )}
         </div>
         <button
           className="resource-summary break-summary"
@@ -854,18 +868,29 @@ export function BattleRow({
       </div>
 
       <div className="utility-zones">
-        <div className="deck-zone resource-dock">
+        <div
+          className="deck-zone resource-dock"
+          data-deck-danger={isDeckDanger ? 'true' : undefined}
+        >
           <button
             className="resource-summary"
             type="button"
             aria-label={`${player.name}牌庫 ${player.deck.length} 張`}
             aria-expanded={openResourceKind === 'deck'}
-            title={`牌庫剩餘 ${player.deck.length} 張`}
+            title={`牌庫剩餘 ${player.deck.length} 張${isDeckDanger ? '（接近牌庫 Refresh）' : ''}`}
             onClick={() => toggleResource('deck')}
           >
             <div className="mini-deck" />
             <strong>{player.deck.length}</strong>
             <span>牌庫</span>
+            {isDeckDanger && (
+              <span
+                className="zone-danger-badge is-deck"
+                data-testid="deck-danger-badge"
+              >
+                即將 Refresh
+              </span>
+            )}
           </button>
           {openResourceKind === 'deck' && (
             <div

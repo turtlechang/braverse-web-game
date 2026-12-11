@@ -1550,3 +1550,53 @@ it('keeps both opening hands off the table until order confirmation without chan
   }
   expect(JSON.stringify(game)).toBe(before)
 })
+
+it('shows Deck Refresh (<=6) and Break LV.10 (>=7) danger indicators without breaking normal zones', () => {
+  const base = createItemUsageDemoState(true)
+  const player = base.players['player-one']
+  const safeGame: GameState = {
+    ...base,
+    players: {
+      ...base.players,
+      'player-one': {
+        ...player,
+        deck: Array.from({ length: 10 }, (_, idx) => ({
+          ...player.deck[0],
+          instanceId: `safe-deck-${idx}`,
+        })),
+        breakArea: [],
+      },
+    },
+  }
+  const safeHtml = renderToStaticMarkup(
+    <BattleRow {...createProps({ game: safeGame, playerId: 'player-one', position: 'bottom' })} />,
+  )
+  expect(safeHtml).not.toContain('data-testid="deck-danger-badge"')
+  expect(safeHtml).not.toContain('data-testid="break-danger-badge"')
+
+  const highLvCookie = {
+    ...player.battleArea[0].card,
+    level: 4,
+  }
+  const dangerGame: GameState = {
+    ...base,
+    players: {
+      ...base.players,
+      'player-one': {
+        ...player,
+        deck: player.deck.slice(0, 6),
+        breakArea: [
+          { ...highLvCookie, instanceId: 'brk-1', level: 4 },
+          { ...highLvCookie, instanceId: 'brk-2', level: 3 },
+        ],
+      },
+    },
+  }
+  const dangerHtml = renderToStaticMarkup(
+    <BattleRow {...createProps({ game: dangerGame, playerId: 'player-one', position: 'bottom' })} />,
+  )
+  expect(dangerHtml).toContain('data-deck-danger="true"')
+  expect(dangerHtml).toContain('data-testid="deck-danger-badge"')
+  expect(dangerHtml).toContain('data-break-danger="true"')
+  expect(dangerHtml).toContain('data-testid="break-danger-badge"')
+})

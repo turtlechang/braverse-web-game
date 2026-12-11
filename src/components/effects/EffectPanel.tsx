@@ -683,6 +683,15 @@ function EffectPanelContent({
       automaticCostDescriptions.length > 0)
   const hasTargetContent =
     effectConditionMet && showTargetSelection && selectionLimits !== null
+  const showZeroTargetCostWarning = Boolean(
+    pendingEffect &&
+      !pendingEffect.skillActivated &&
+      (hasPaymentContent || hasExtraCostContent) &&
+      hasTargetContent &&
+      !fixedTargets &&
+      selectionLimits?.min === 0 &&
+      pendingEffect.selectedTargetIds.length === 0,
+  )
   const hasRestSupportContent =
     effectConditionMet &&
     showTargetSelection &&
@@ -1347,6 +1356,15 @@ function EffectPanelContent({
                       {selectionLimits.max}
                     </small>
                   )
+                )}
+                {showZeroTargetCostWarning && (
+                  <p
+                    className="effect-zero-target-warning"
+                    data-testid="effect-zero-target-warning"
+                    role="status"
+                  >
+                    注意：目前未選取任何目標（0 張）。若直接確認，仍會支付此卡牌代價，但不會套用目標效果。
+                  </p>
                 )}
               </section>
             )}

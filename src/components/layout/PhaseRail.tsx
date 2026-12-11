@@ -18,6 +18,8 @@ export interface PhaseRailProps {
   isPlayerTurn: boolean
   disabled: boolean
   onAdvance: () => void
+  autoPassDefense?: boolean
+  onToggleAutoPassDefense?: () => void
 }
 
 export function PhaseRail({
@@ -26,6 +28,8 @@ export function PhaseRail({
   isPlayerTurn,
   disabled,
   onAdvance,
+  autoPassDefense = false,
+  onToggleAutoPassDefense,
 }: PhaseRailProps) {
   return (
     <aside className="phase-rail" aria-label="回合階段">
@@ -43,6 +47,18 @@ export function PhaseRail({
         <span>{isPlayerTurn ? nextPhaseLabels[phase] : '等待對手行動'}</span>
         <ChevronRight aria-hidden="true" />
       </button>
+      {onToggleAutoPassDefense && (
+        <button
+          className={`auto-pass-defense-toggle${autoPassDefense ? ' is-active' : ''}`}
+          type="button"
+          data-testid="auto-pass-defense-toggle"
+          aria-pressed={autoPassDefense}
+          title="開啟後本回合自動略過陷阱／Blocker 回應，換回合自動關閉"
+          onClick={onToggleAutoPassDefense}
+        >
+          {autoPassDefense ? '✓ 自動略過防禦回應（本回合）' : '本回合自動略過防禦回應'}
+        </button>
+      )}
       <PlayerGuideButton phase={phase} />
     </aside>
   )
