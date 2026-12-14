@@ -9,9 +9,11 @@
 
 ## 開發背景
 
-2026-12-14 對戰選取狀態統合與 `GameModals.tsx` 模組化拆分（零行為變更）：抽離 `src/hooks/useBattleSelectionState.ts` 以單一 `useReducer` 統一離線／線上 35 組重複選取狀態（`useMatchController` 37→2、`useOnlineMatchController` 36→1 個 `useState`）；同步將 `GameModals.tsx`（3,239→2,339 行）拆出 8 個獨立 Modal 檔案並保留既有匯出介面，讓 `OfflineBattleScreen` 的 4 個 `React.lazy` Modal 獨立切塊載入。
+2026-12-14 完成 `src/game/effects/execute.ts` 完整模組化：繼 PR #146 建立 `TurnTrackers` 與 `EffectHandlerMap` 後，將剩餘 56 種效果進一步拆分為 `damage-and-hp.ts`、`zone-moves.ts`、`support-and-position.ts`、`play-and-summon.ts` 四個領域模組，使 `execute.ts` 成為 54 行純編排器（100% 維持既有規則行為與編譯期窮盡檢查）。
 
-2026-12-14 規則引擎核心重構（100% 維持既有規則行為）：建立單一真實來源 `src/game/turn-trackers.ts` 統一管理 23 個回合欄位與 12 個期限修飾 map 的初始化、重置與過期修剪；並將 `src/game/effects/execute.ts` 拆解為編譯期窮盡的 `EffectHandlerMap`（`src/game/effects/handlers/`），徹底消除 `executeCardEffectCore` 結尾的靜默 fallthrough。
+2026-12-14 對戰選取狀態統合與 `GameModals.tsx` 模組化拆分（PR #147，零行為變更）：抽離 `src/hooks/useBattleSelectionState.ts` 以單一 `useReducer` 統一離線／線上 35 組重複選取狀態（`useMatchController` 37→2、`useOnlineMatchController` 36→1 個 `useState`）；同步將 `GameModals.tsx`（3,239→2,339 行）拆出 8 個獨立 Modal 檔案並保留既有匯出介面，讓 `OfflineBattleScreen` 的 4 個 `React.lazy` Modal 獨立切塊載入。
+
+2026-12-14 規則引擎核心重構（PR #146，100% 維持既有規則行為）：建立單一真實來源 `src/game/turn-trackers.ts` 統一管理 23 個回合欄位與 12 個期限修飾 map 的初始化、重置與過期修剪；並將 `src/game/effects/execute.ts` 拆解為編譯期窮盡的 `EffectHandlerMap`（`src/game/effects/handlers/`），徹底消除 `executeCardEffectCore` 結尾的靜默 fallthrough。
 
 2026-12-11 依 TCG 玩家體驗評審落地四項純 UI／UX 降噪與防呆強化（零規則引擎異動）：新增巢狀結算麵包屑（`ResolutionBreadcrumb`）、`EffectPanel` 零目標空付代價警示、換回合自動重置之防禦回應自動略過開關（`useAutoPassDefense`），以及 `BattleRow` 牌庫 Refresh（`<= 6`）與 Break LV.10（`>= 7`）警戒徽章。
 
@@ -33,8 +35,9 @@
 
 ## 目前進度
 
-- **2026-12-14 對戰選取狀態統合與 `GameModals.tsx` 模組化拆分**：新增 `src/hooks/useBattleSelectionState.ts` 統合離線／線上共 35 組重複 `useState` 為單一 `useReducer`（`useMatchController` 37→2、`useOnlineMatchController` 36→1）並提供 6 個原子重置 helper；將 `GameModals.tsx`（3,239→2,339 行，-27.8%）拆出 8 個獨立 Modal 檔案（保留原具名 re-export，`GameModals` chunk 85.32→73.50 kB）並讓 `OfflineBattleScreen` 4 個 `React.lazy` Modal 獨立切塊。通過定向 Vitest 8 檔／182 項、ESLint（0 warnings）、`typecheck`、`build` 與 `check:bundle`。
-- **2026-12-14 規則引擎 `TurnTrackers` 與編譯期窮盡 `EffectHandlerMap` 重構**：新增 `src/game/turn-trackers.ts` 統一 `setup.ts` 與 `turn.ts`（-99 行）的回合重置與過期修剪（100% 維持 `GameState` 頂層欄位向後相容）；將 `src/game/effects/execute.ts`（5,327 → 3,497 行，-34.4%）拆出 `handlers/{registry,shared,draw-and-hand,extra-and-deck,modifiers}.ts`，以 `EffectHandlerMap` 強制編譯期覆蓋全部 `CardEffect['kind']` 並將原靜默 fallthrough 轉為顯式 `modify-damage-received` handler。通過定向 Vitest 19 檔／329 項、ESLint（0 warnings）、`typecheck`、`validate:cards`、`check:card-pool`、`build` 與 `check:bundle`。
+- **2026-12-14 `src/game/effects/execute.ts` 完整模組化**：抽離 `damage-and-hp.ts`（17 種）、`zone-moves.ts`（22 種）、`support-and-position.ts`（12 種）與 `play-and-summon.ts`（5 種）四個領域 handler 模組，將 `execute.ts` 由 3,502 行降至 54 行（-98.5%；較原始 5,327 行累計 -99.0%），保留全部 named exports 與 `beforeExecute`／`afterExecute` 守衛；通過定向 Vitest 19 檔／408 項、ESLint（0 warnings）、`typecheck`、`validate:cards`、`check:card-pool`、`build` 與 `check:bundle`。
+- **2026-12-14 對戰選取狀態統合與 `GameModals.tsx` 模組化拆分（PR #147）**：新增 `src/hooks/useBattleSelectionState.ts` 統合離線／線上共 35 組重複 `useState` 為單一 `useReducer`（`useMatchController` 37→2、`useOnlineMatchController` 36→1）並提供 6 個原子重置 helper；將 `GameModals.tsx`（3,239→2,339 行，-27.8%）拆出 8 個獨立 Modal 檔案（保留原具名 re-export，`GameModals` chunk 85.32→73.50 kB）並讓 `OfflineBattleScreen` 4 個 `React.lazy` Modal 獨立切塊。通過定向 Vitest 8 檔／182 項、ESLint（0 warnings）、`typecheck`、`build` 與 `check:bundle`。
+- **2026-12-14 規則引擎 `TurnTrackers` 與編譯期窮盡 `EffectHandlerMap` 重構（PR #146）**：新增 `src/game/turn-trackers.ts` 統一 `setup.ts` 與 `turn.ts`（-99 行）的回合重置與過期修剪（100% 維持 `GameState` 頂層欄位向後相容）；將 `src/game/effects/execute.ts`（5,327 → 3,497 行，-34.4%）拆出 `handlers/{registry,shared,draw-and-hand,extra-and-deck,modifiers}.ts`，以 `EffectHandlerMap` 強制編譯期覆蓋全部 `CardEffect['kind']` 並將原靜默 fallthrough 轉為顯式 `modify-damage-received` handler。通過定向 Vitest 19 檔／329 項、ESLint（0 warnings）、`typecheck`、`validate:cards`、`check:card-pool`、`build` 與 `check:bundle`。
 - **2026-12-11 TCG 玩家體驗與防呆強化（PR #145）**：新增 `ResolutionBreadcrumb`（離線／線上共用巢狀結算進度條）、`EffectPanel` 零目標空付代價警示、`useAutoPassDefense` 本回合自動略過防禦回應開關（換回合自動關閉），以及 `BattleRow` 牌庫 `<= 6`（即將 Refresh）與休息區 `>= 7`（接近 LV.10）警戒徽章；通過定向 Vitest 7 檔／149 項、ESLint（0 warnings）、`typecheck`、`build` 與 `check:bundle`。
 - **2026-12-10 `OfflineBattleScreen`／`EffectPanel` 延遲載入與 CSS `@layer` 隔離（PR #144）**：`src/App.tsx` 瘦身為 91 行主選單殼層，主選單零載入離線對戰 hooks 與戰場元件；全站 `src/**/*.css` 顯式歸入 `@layer tokens / base / components / overrides`。`Entry JS` 自 287.72 降至 44.50 KiB（-84.5%，gzip 74.31→15.09 KiB）、`Initial JS` 自 1,932.65 降至 1,394.44 KiB（-27.8%）、`Initial CSS` 自 159.27 降至 69.84 KiB（-56.2%）。
 - **2026-12-10 線上對戰 45 秒斷線重連寬限期與伺服器加固（PR #143）**：協定擴充 `reconnect-room`／`session-issued`／`opponent-reconnecting`／`opponent-reconnected` 與 `'room-expired'`；伺服器以 `timingSafeEqual` 驗證 `reconnectToken`、回補開局／對局與 `publicIntent` 快照並以 `destroyRoom` 清除雙方連線與計時器；用戶端 `useOnlineMatch` 新增 `'reconnecting'` 指數退避自動重連與 10 秒 `syncing` 逾時自癒。通過定向 Vitest 13 檔／150 項、ESLint（0 warnings）、`typecheck`、`build` 與 `check:bundle`。
@@ -48,7 +51,7 @@
 
 ## 下一步計畫
 
-- **持續模組化**：按領域續拆 `src/game/effects/execute.ts`（剩餘傷害／場地移動 handler）、`src/game/commands.ts`、`src/components/modals/GameModals.tsx` 與 `src/cards/effect-adapter/exact-starter-effects.ts`，評估移除規則引擎硬編碼卡號並收斂 `scripts/` 一次性系列驗證腳本。
+- **持續模組化**：按領域續拆 `src/game/commands.ts`、`src/components/modals/GameModals.tsx` 與 `src/cards/effect-adapter/exact-starter-effects.ts`，評估移除規則引擎硬編碼卡號並收斂 `scripts/` 一次性系列驗證腳本。
 - **AI 權重與跨色驗證**：依各色最佳權重（紅／黃／紫／藍採 `DEFAULT_LV5_VALUE_MODEL`，綠／黑維持純啟發式上限）持續整合測試並驗證跨色對局與全新獨立種子回歸表現。
 - **部署與瀏覽器驗證**：確認部署環境 Chromium 驗證穩定通過。
 
@@ -126,7 +129,7 @@ npm run cards:analyze:bs3-candidate
 
 | 日期 | 概要 |
 | --- | --- |
-| 2026-12-14 | 新增 `src/hooks/useBattleSelectionState.ts` 統合離線／線上 35 組重複 `useState`（`useMatchController` 37→2、`useOnlineMatchController` 36→1）並拆分 `GameModals.tsx`（3,239→2,339 行）為 8 個獨立 Modal 檔案（定向 Vitest 8 檔／182 項、ESLint、`typecheck`、`build`、`check:bundle` 通過）；另重構規則引擎新增 `src/game/turn-trackers.ts` 與編譯期窮盡 `EffectHandlerMap`（`execute.ts` 5,327→3,497 行，定向 Vitest 19 檔／329 項通過）。 |
+| 2026-12-14 | 完成 `src/game/effects/execute.ts` 完整模組化（3,502→54 行，-98.5%）：抽離 `damage-and-hp.ts`、`zone-moves.ts`、`support-and-position.ts`、`play-and-summon.ts`（定向 Vitest 19 檔／408 項通過）；統合離線／線上 35 組選取狀態為 `useBattleSelectionState.ts` 並拆分 `GameModals.tsx` 為 8 個獨立 Modal 檔案（PR #147）；完成 `TurnTrackers` 與編譯期窮盡 `EffectHandlerMap` 重構（PR #146）。 |
 | 2026-12-11 | 新增 4 項 TCG 玩家體驗強化：巢狀結算麵包屑（`ResolutionBreadcrumb`）、`EffectPanel` 零目標空付代價警示、本回合自動略過防禦回應開關（`useAutoPassDefense`），以及 `BattleRow` Deck Refresh（`<= 6`）／Break LV.10（`>= 7`）警戒徽章；定向 Vitest 7 檔／149 項、ESLint、`typecheck`、`build`、`check:bundle` 通過（PR #145）。 |
 | 2026-12-10 | 延遲載入 `OfflineBattleScreen`／`EffectPanel` 並完成全站 CSS `@layer` 隔離（`Entry JS` 287.72→44.50 KiB、`Initial JS` 1,932.65→1,394.44 KiB、`Initial CSS` 159.27→69.84 KiB，PR #144）；新增線上對戰 45 秒斷線重連寬限期與伺服器連線清理加固（PR #143）；完成 `src/game/turn.ts` `assertPlaying` 阻塞檢查與回合清理止血修復（PR #142）。 |
 | 2026-12-04 | 歸檔 `README.md` 歷史紀錄至 `docs/audit-history/`、改寫 `package.json` 6 處 Windows-only 腳本為跨平台 CLI 參數，並將 `battle/PendingDecisionModals.tsx` 重命名為 `PendingDecisionModalHost.tsx` 消除同名衝突。 |
