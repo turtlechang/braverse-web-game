@@ -1,13 +1,11 @@
-import { recordPresentationStep, recordFaintPresentation } from '../presentation'
-import { collectFriendlyFaintEffects } from '../friendly-faint-triggers'
+import { recordPresentationStep } from '../presentation'
 import { collectAfterDamageEffectsFromIds } from '../afterDamage'
-import { collectBreakEntryEffects, isArenaEffectSource } from '../break-effect-triggers'
+import { collectBreakEntryEffects } from '../break-effect-triggers'
 import { GameRuleError } from '../errors'
 import { getNonFaintAttachmentTrash, partitionDeckReturn } from '../card-destinations'
 import { hiddenHandSlotId } from '../card-visibility'
 import {
   defaultShuffle,
-  drawCards,
   getCookieEffectiveHp,
   getCookieEffectiveLevel,
   getOpponentId,
@@ -18,31 +16,17 @@ import {
   clearDepartedCookieModifiers,
   recordCookieDepartures,
 } from '../replacement'
-import {
-  getFaintTriggeredCost,
-  hasCookieOnPlayEffects,
-  markSupportAreaDecreased,
-  resolveDepartureSkillTriggers,
-} from '../skills'
+import { hasCookieOnPlayEffects, markSupportAreaDecreased } from '../skills'
 import { getRefreshCandidates } from '../refresh'
-import {
-  getAwakenedFaintTrashCards,
-  getExtraDeckAttackCandidates,
-  getExtraDeckPlayCandidates,
-  getExtraDeckSkillCandidates,
-} from '../extra-deck'
+import { getAwakenedFaintTrashCards } from '../extra-deck'
 import type {
   CardEffect,
   CookieCard,
   CookieInBattle,
   EffectContext,
-  EffectDuration,
-  EffectDamageContinuation,
   EffectDamageTarget,
   GameCard,
   GameState,
-  HandToHpEffect,
-  PendingBattle,
   PlayerId,
   PlayerState,
   Shuffle,
@@ -64,7 +48,6 @@ import {
   getHandToBreakBySumCandidates,
   getEffectTargetCandidates,
   getEffectSelectionCandidates,
-  getEffectSelectionLimits,
   getSupportEffectCandidates,
   getCookieOwnerId,
   getHandToBattleCandidates,
@@ -76,590 +59,41 @@ import {
   getTrashToHandCandidates,
   getTrashToSupportCandidates,
   isBlockedByOpponentEffectProtection,
-  isEffectConditionMet,
   isOpponentBattleMovementPrevented,
-  requiresEffectCardSelection,
   selectEffectTargets,
   validateBreakToTrashTargets,
 } from './targeting'
 import { getEffectDamageAmount } from './combat'
-import { executeDeckToTrash } from './deck-to-trash'
+import { createEffectDispatcher, type EffectHandlerMap } from './handlers/registry'
+import {
+  assertCondition,
+  beginEffectDamageSequence,
+  checkWindsweptValleyTrigger,
+  damagePlayerCookie,
+  groupTargetsByOwner,
+  markCookieHpReduced,
+  placeHandCardOnHp,
+  resolveDamageOutcome,
+  resolveNonFaintDepartureOutcome,
+} from './handlers/shared'
+import { DRAW_AND_HAND_HANDLERS } from './handlers/draw-and-hand'
+import { EXTRA_AND_DECK_HANDLERS } from './handlers/extra-and-deck'
+import { MODIFIER_HANDLERS } from './handlers/modifiers'
 
-const checkWindsweptValleyTrigger = (
+export { beginEffectDamageSequence, placeHandCardOnHp, resolveDamageOutcome }
+
+type RemainingCoreKind = Exclude<
+  CardEffect['kind'],
+  | keyof typeof DRAW_AND_HAND_HANDLERS
+  | keyof typeof EXTRA_AND_DECK_HANDLERS
+  | keyof typeof MODIFIER_HANDLERS
+>
+
+const executeRemainingCoreEffect = (
   state: GameState,
-  cookieOwnerId: PlayerId,
+  effect: Extract<CardEffect, { kind: RemainingCoreKind }>,
+  { context, selectedTargetIds, shuffle }: Parameters<EffectHandlerMap[RemainingCoreKind]>[2],
 ): GameState => {
-  if (state.pendingStageTrigger) return state
-  const stageOwnerId = getOpponentId(cookieOwnerId)
-  const stageOwner = state.players[stageOwnerId]
-  const stage = stageOwner.stage
-  if (!stage) return state
-  if (stage.card.id !== 'ST5-022') return state
-  if (stage.rested) return state
-  return {
-    ...state,
-    pendingStageTrigger: {
-      playerId: stageOwnerId,
-      sourceInstanceId: stage.card.instanceId,
-      sourceCardName: stage.card.name,
-      effectText: 'When your opponent places a Cookie from their battle area into the trash by effect, rest this card. You can draw 1 card from your deck.',
-    },
-  }
-}
-
-const assertCondition = (
-  state: GameState,
-  context: EffectContext,
-  effect: CardEffect,
-) => {
-  if (!isEffectConditionMet(state, context, effect)) {
-    throw new GameRuleError('尚未滿足卡牌效果的發動條件。')
-  }
-}
-
-const markCookieHpReduced = (
-  state: GameState,
-  playerId: PlayerId,
-  instanceIds: readonly string[],
-): GameState => {
-  if (instanceIds.length === 0) return state
-  const previous = state.cookiesHpReducedThisTurn?.[playerId] ?? {}
-  return {
-    ...state,
-    cookiesHpReducedThisTurn: {
-      ...(state.cookiesHpReducedThisTurn ?? {}),
-      [playerId]: {
-        ...previous,
-        ...Object.fromEntries(instanceIds.map((instanceId) => [instanceId, true])),
-      },
-    },
-  }
-}
-
-const damagePlayerCookie = (
-  player: PlayerState,
-  targetInstanceId: string,
-  damage: number,
-): PlayerState => {
-  const targetIndex = player.battleArea.findIndex(
-    (cookie) => cookie.card.instanceId === targetInstanceId,
-  )
-  const target = player.battleArea[targetIndex]
-
-  if (!target) {
-    throw new GameRuleError('找不到傷害效果的目標。')
-  }
-
-  const damageAmount = Math.min(
-    Math.max(damage, 0),
-    target.hpCards.length,
-  )
-  const remainingHpCount = target.hpCards.length - damageAmount
-  const damagedCards = target.hpCards.slice(remainingHpCount)
-  const remainingHpCards = target.hpCards.slice(0, remainingHpCount)
-
-  if (remainingHpCards.length === 0) {
-    return {
-      ...player,
-      battleArea: player.battleArea.filter(
-        (_, index) => index !== targetIndex,
-      ),
-      breakArea: [...player.breakArea, target.card],
-      discardPile: [
-        ...player.discardPile,
-        ...damagedCards,
-        ...getAwakenedFaintTrashCards(target, false),
-      ],
-    }
-  }
-
-  return {
-    ...player,
-    battleArea: player.battleArea.map((cookie, index) =>
-      index === targetIndex
-        ? { ...cookie, hpCards: remainingHpCards }
-        : cookie,
-    ),
-    discardPile: [...player.discardPile, ...damagedCards],
-  }
-}
-
-/** Apply one or more Cookie departures and the shared faint aftermath queue. */
-export const resolveDamageOutcome = (
-  state: GameState,
-  damagedPlayerId: PlayerId,
-  departedCount: number,
-  departedCookieCards: CookieCard[],
-): GameState => {
-  const updatedState = recordCookieDepartures(
-    clearDepartedCookieModifiers(state),
-    damagedPlayerId,
-    departedCount,
-  )
-
-  const departedCookies = departedCookieCards
-
-  // Effect damage can remove a Cookie immediately when none of its HP cards
-  // are FLIP cards, so it does not pass through battle.ts's
-  // removeFaintedCookie path.  A Cookie fainted by an ability, item, stage,
-  // or attack-after effect still counts toward same-turn conditions such as
-  // BS8-005's EXTRA entry requirement.
-  const faintedCookiesThisTurn: Record<PlayerId, number> = {
-    'player-one': updatedState.cookiesFaintedThisTurn?.['player-one'] ?? 0,
-    'player-two': updatedState.cookiesFaintedThisTurn?.['player-two'] ?? 0,
-  }
-  faintedCookiesThisTurn[damagedPlayerId] += departedCookies.length
-  const faintedState =
-    departedCookies.length === 0
-      ? updatedState
-      : {
-          ...updatedState,
-          cookiesFaintedThisTurn: faintedCookiesThisTurn,
-          cookiesFaintedThisTurnDetails: {
-            ...(updatedState.cookiesFaintedThisTurnDetails ?? {}),
-            [damagedPlayerId]: [
-              ...(updatedState.cookiesFaintedThisTurnDetails?.[damagedPlayerId] ?? []),
-              ...departedCookies.map((cookie) => ({
-                energyColor: cookie.energyColor,
-                level: cookie.level,
-              })),
-            ],
-          },
-        }
-
-  let faintState = faintedState
-  for (const cookie of departedCookies) {
-    faintState = recordFaintPresentation(faintState, damagedPlayerId, cookie)
-    const faintSkill = cookie.skill
-    if (faintSkill?.faint && (!faintSkill.yourTurn || state.activePlayerId === damagedPlayerId)) {
-      const faintCost = getFaintTriggeredCost(faintSkill)
-      let faintCostAttached = false
-      let sourceEnergyAttached = false
-      let faintOptionalAttached = false
-      for (const effect of faintSkill.faintEffects ?? faintSkill.effects) {
-        const context = {
-          sourcePlayerId: damagedPlayerId,
-          sourceInstanceId: cookie.instanceId,
-          sourceCardName: cookie.name,
-        }
-        // A faint trigger is queued only while its condition is true.  The
-        // condition is checked again when the queued effect resolves because
-        // an earlier effect in the same trigger may change the game state
-        // (for example, BS3-061 sacrifices support before checking 5+).
-        if (!isEffectConditionMet(faintState, context, effect)) continue
-        if (
-          effect.kind === 'damage' ||
-          effect.kind === 'modify-attack' ||
-          effect.kind === 'modify-damage-received'
-        ) {
-          const candidates = getEffectTargetCandidates(
-            faintState,
-            context,
-            effect.target,
-          )
-          if (candidates.length > 0) {
-            faintState = {
-              ...faintState,
-              pendingFaintEffects: [
-                ...(faintState.pendingFaintEffects ?? []),
-                {
-                  sourcePlayerId: damagedPlayerId,
-                  sourceInstanceId: cookie.instanceId,
-                  sourceCardName: cookie.name,
-                  ...(faintSkill.faintOptional && !faintOptionalAttached
-                    ? { optional: true }
-                    : {}),
-                  effect,
-                  context,
-                  ...(faintSkill.sourceEnergy && !sourceEnergyAttached
-                    ? { sourceEnergy: faintSkill.sourceEnergy }
-                    : {}),
-                  ...(faintCost && !faintCostAttached
-                    ? { cost: faintCost }
-                    : {}),
-                },
-              ],
-            }
-            faintCostAttached = true
-            sourceEnergyAttached = true
-            faintOptionalAttached = true
-          }
-        } else {
-          const selectionLimits = getEffectSelectionLimits(effect)
-          if (
-            requiresEffectCardSelection(effect) &&
-            selectionLimits &&
-            getEffectSelectionCandidates(faintState, context, effect).length <
-              selectionLimits.min
-          ) {
-            // A mandatory card cost/selection with no legal cards cannot be
-            // paid.  Do not leave an impossible faint decision on screen and
-            // lock the match; the effect simply has no legal resolution.
-            continue
-          }
-          faintState = {
-            ...faintState,
-            pendingFaintEffects: [
-              ...(faintState.pendingFaintEffects ?? []),
-              {
-                sourcePlayerId: damagedPlayerId,
-                sourceInstanceId: cookie.instanceId,
-                sourceCardName: cookie.name,
-                ...(faintSkill.faintOptional && !faintOptionalAttached
-                  ? { optional: true }
-                  : {}),
-                effect,
-                context,
-                ...(faintSkill.sourceEnergy && !sourceEnergyAttached
-                  ? { sourceEnergy: faintSkill.sourceEnergy }
-                  : {}),
-                ...(faintCost && !faintCostAttached
-                  ? { cost: faintCost }
-                  : {}),
-              },
-            ],
-          }
-          faintCostAttached = true
-          sourceEnergyAttached = true
-          faintOptionalAttached = true
-        }
-      }
-    }
-  }
-
-  faintState = collectFriendlyFaintEffects(faintState, damagedPlayerId, departedCookies.length)
-  return faintState.pendingFaintEffects && faintState.pendingFaintEffects.length > 0
-    ? faintState
-    : resolveBreakLevelVictory(faintState)
-}
-
-const resolveNonFaintDepartureOutcome = (
-  state: GameState,
-  playerId: PlayerId,
-  departedCount: number,
-  departedCookieCards: CookieCard[] = [],
-): GameState => {
-  let nextState = recordCookieDepartures(
-    clearDepartedCookieModifiers(state),
-    playerId,
-    departedCount,
-  )
-  nextState = resolveDepartureSkillTriggers(nextState, playerId, departedCookieCards)
-
-  return resolveBreakLevelVictory(nextState)
-}
-
-/**
- * `either` 目標可能同時包含雙方的餅乾，離場結算必須依擁有者分別套用，
- * 因此先依擁有者分組再逐一處理。
- */
-const groupTargetsByOwner = (
-  state: GameState,
-  targets: CookieInBattle[],
-): [PlayerId, CookieInBattle[]][] => {
-  const byOwner = new Map<PlayerId, CookieInBattle[]>()
-  for (const target of targets) {
-    const ownerId = getCookieOwnerId(state, target.card.instanceId)
-    if (!ownerId) continue
-    byOwner.set(ownerId, [...(byOwner.get(ownerId) ?? []), target])
-  }
-  return [...byOwner]
-}
-
-const getExpirationTurn = (
-  state: GameState,
-  duration: EffectDuration,
-  sourcePlayerId: PlayerId,
-): number | null => {
-  if (duration === 'persistent') {
-    return null
-  }
-
-  if (duration === 'own-next-turn') {
-    return state.turnNumber + (state.activePlayerId === sourcePlayerId ? 2 : 1)
-  }
-
-  return duration === 'this-turn'
-    ? state.turnNumber
-    : state.turnNumber + 1
-}
-
-const executeCardEffectCore = (
-  state: GameState,
-  context: EffectContext,
-  effect: CardEffect,
-  selectedTargetIds: string[],
-  shuffle: Shuffle = defaultShuffle,
-): GameState => {
-  if (state.status !== 'playing') {
-    throw new GameRuleError('只有進行中的遊戲可以執行卡牌效果。')
-  }
-
-  assertCondition(state, context, effect)
-
-  if (effect.kind === 'draw') {
-    const targetPlayerId =
-      effect.side === 'opponent'
-        ? context.sourcePlayerId === 'player-one'
-          ? 'player-two'
-          : 'player-one'
-        : context.sourcePlayerId
-    const player = state.players[targetPlayerId]
-    const drawAmount = Math.min(player.deck.length, effect.amount)
-    const updatedState = updatePlayer(
-      state,
-      drawCards(player, drawAmount),
-    )
-    const remainingDraws = effect.amount - drawAmount
-
-    if (
-      updatedState.players[targetPlayerId].deck.length > 0
-    ) {
-      let chainedState = updatedState
-      for (const thenEffect of effect.thenEffects ?? []) {
-        chainedState = executeCardEffect(
-          chainedState,
-          context,
-          thenEffect,
-          [],
-          shuffle,
-        )
-      }
-      return chainedState
-    }
-
-    if (
-      getRefreshCandidates(
-        updatedState,
-        targetPlayerId,
-      ).length === 0
-    ) {
-      return finishWithDefeat(
-        updatedState,
-        targetPlayerId,
-        'refresh-unavailable',
-      )
-    }
-
-    return {
-      ...updatedState,
-      pendingRefresh: {
-        playerId: targetPlayerId,
-        remainingDraws,
-      },
-    }
-  }
-
-  if (effect.kind === 'draw-until-hand-equals-opponent') {
-    const playerId = context.sourcePlayerId
-    const opponentId = getOpponentId(playerId)
-    const player = state.players[playerId]
-    const opponent = state.players[opponentId]
-    const needed = Math.max(0, opponent.hand.length - player.hand.length)
-    if (needed === 0) return state
-
-    const drawAmount = Math.min(player.deck.length, needed)
-    const updatedState = updatePlayer(
-      state,
-      drawCards(player, drawAmount),
-    )
-    const remainingDraws = needed - drawAmount
-    if (remainingDraws <= 0) return updatedState
-    if (updatedState.players[playerId].deck.length > 0) {
-      return updatedState
-    }
-    if (getRefreshCandidates(updatedState, playerId).length === 0) {
-      return finishWithDefeat(updatedState, playerId, 'refresh-unavailable')
-    }
-    return {
-      ...updatedState,
-      pendingRefresh: {
-        playerId,
-        remainingDraws,
-      },
-    }
-  }
-
-  if (effect.kind === 'draw-up-to') {
-    const sourcePlayer = state.players[context.sourcePlayerId]
-    const battleCard = sourcePlayer.battleArea.find(
-      (cookie) => cookie.card.instanceId === context.sourceInstanceId,
-    )
-    const handCard = sourcePlayer.hand.find(
-      (card) => card.instanceId === context.sourceInstanceId,
-    )
-    const discardCard = sourcePlayer.discardPile.find(
-      (card) => card.instanceId === context.sourceInstanceId,
-    )
-    const supportCard = sourcePlayer.supportArea.find(
-      (card) => card.card.instanceId === context.sourceInstanceId,
-    )
-    const breakCard = sourcePlayer.breakArea.find(card => card.instanceId === context.sourceInstanceId)
-    const stageCard = sourcePlayer.stage?.card.instanceId === context.sourceInstanceId
-      ? sourcePlayer.stage.card : undefined
-    const sourceCard = battleCard?.card ?? handCard ?? discardCard ?? supportCard?.card ?? breakCard ?? stageCard
-    const effectText =
-      sourceCard && 'effectText' in sourceCard
-        ? sourceCard.effectText
-        : breakCard?.skill?.text
-    const itemText =
-      sourceCard && 'item' in sourceCard && sourceCard.item
-        ? sourceCard.item.text
-        : undefined
-    const sourceCardName =
-      context.sourceCardName ??
-      battleCard?.card.name ?? handCard?.name ?? discardCard?.name ?? supportCard?.card.name ?? 'Unknown'
-    const effectiveMax =
-      effect.untilHandSize === undefined
-        ? effect.max
-        : Math.min(
-            effect.max,
-            Math.max(0, effect.untilHandSize - sourcePlayer.hand.length),
-          )
-    if (effectiveMax <= 0) return state
-    return {
-      ...state,
-      pendingDrawUpTo: {
-        playerId: context.sourcePlayerId,
-        max: effectiveMax,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName,
-        sourceCardId: sourceCard?.id,
-        effectText: effectText ?? itemText ?? stageCard?.stageAbility?.text,
-        condition: effect.condition,
-      },
-    }
-  }
-
-  if (effect.kind === 'draw-up-to-battle-cookie-count') {
-    const sourcePlayer = state.players[context.sourcePlayerId]
-    const opponentId = getOpponentId(context.sourcePlayerId)
-    const matchingCookies = [
-      ...sourcePlayer.battleArea,
-      ...state.players[opponentId].battleArea,
-    ].filter((cookie) => getCookieEffectiveLevel(cookie) === effect.level).length
-    const max = matchingCookies * effect.amountPerCookie
-    if (max === 0) return { ...state }
-    const supportCard = sourcePlayer.supportArea.find(
-      (support) => support.card.instanceId === context.sourceInstanceId,
-    )
-    const sourceCard =
-      sourcePlayer.battleArea.find(
-        (cookie) => cookie.card.instanceId === context.sourceInstanceId,
-      )?.card ??
-      sourcePlayer.hand.find(
-        (card) => card.instanceId === context.sourceInstanceId,
-      ) ??
-      sourcePlayer.discardPile.find(
-        (card) => card.instanceId === context.sourceInstanceId,
-      ) ??
-      supportCard?.card
-    return {
-      ...state,
-      pendingDrawUpTo: {
-        playerId: context.sourcePlayerId,
-        max,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName: context.sourceCardName ?? sourceCard?.name ?? 'Unknown',
-        sourceCardId: sourceCard?.id,
-        effectText:
-          sourceCard && 'item' in sourceCard && sourceCard.item
-            ? sourceCard.item.text
-            : undefined,
-      },
-    }
-  }
-
-  if (effect.kind === 'draw-up-to-break-cookie-count') {
-    const sourcePlayer = state.players[context.sourcePlayerId]
-    const matchingCookies = sourcePlayer.breakArea.filter(
-      (cookie) =>
-        effect.minLevel === undefined || cookie.level >= effect.minLevel,
-    ).length
-    const max = matchingCookies * effect.amountPerCookie
-    if (max === 0) return { ...state }
-    const supportCard = sourcePlayer.supportArea.find(
-      (support) => support.card.instanceId === context.sourceInstanceId,
-    )
-    const sourceCard =
-      sourcePlayer.battleArea.find(
-        (cookie) => cookie.card.instanceId === context.sourceInstanceId,
-      )?.card ??
-      sourcePlayer.hand.find(
-        (card) => card.instanceId === context.sourceInstanceId,
-      ) ??
-      sourcePlayer.discardPile.find(
-        (card) => card.instanceId === context.sourceInstanceId,
-      ) ??
-      supportCard?.card
-    return {
-      ...state,
-      pendingDrawUpTo: {
-        playerId: context.sourcePlayerId,
-        max,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName: context.sourceCardName ?? sourceCard?.name ?? 'Unknown',
-        sourceCardId: sourceCard?.id,
-        effectText:
-          sourceCard && 'item' in sourceCard && sourceCard.item
-            ? sourceCard.item.text
-            : undefined,
-      },
-    }
-  }
-
-  if (effect.kind === 'draw-up-to-then-discard') {
-    const sourcePlayer = state.players[context.sourcePlayerId]
-    const battleCard = sourcePlayer.battleArea.find(
-      (cookie) => cookie.card.instanceId === context.sourceInstanceId,
-    )
-    const handCard = sourcePlayer.hand.find(
-      (card) => card.instanceId === context.sourceInstanceId,
-    )
-    const discardCard = sourcePlayer.discardPile.find(
-      (card) => card.instanceId === context.sourceInstanceId,
-    )
-    const supportCard = sourcePlayer.supportArea.find(
-      (card) => card.card.instanceId === context.sourceInstanceId,
-    )
-    const sourceCard = battleCard?.card ?? handCard ?? discardCard ?? supportCard?.card
-    const effectText =
-      sourceCard && 'effectText' in sourceCard
-        ? sourceCard.effectText
-        : undefined
-    const itemText =
-      sourceCard && 'item' in sourceCard && sourceCard.item
-        ? sourceCard.item.text
-        : undefined
-    const sourceCardName =
-      context.sourceCardName ??
-      battleCard?.card.name ?? handCard?.name ?? discardCard?.name ?? supportCard?.card.name ?? 'Unknown'
-    return {
-      ...state,
-      pendingDrawUpTo: {
-        playerId: context.sourcePlayerId,
-        max: effect.max,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName,
-        sourceCardId: sourceCard?.id,
-        effectText: effectText ?? itemText,
-        condition: effect.condition,
-        afterEffects: [
-          {
-            kind: 'discard-hand',
-            count: effect.discardCount,
-            destination: effect.handDestination,
-          },
-        ],
-        afterEffectContext: context,
-        afterEffectsRequireDraw: true,
-      },
-    }
-  }
 
   if (effect.kind === 'damage-all') {
     const targetPlayerId =
@@ -779,18 +213,6 @@ const executeCardEffectCore = (
     return collectAfterDamageEffectsFromIds(damageState, damagedInstanceIds)
   }
 
-  if (effect.kind === 'redirect-attack') {
-    return { ...state }
-  }
-
-  if (effect.kind === 'flip-to-support') {
-    return { ...state }
-  }
-
-  if (effect.kind === 'flip-to-break' || effect.kind === 'flip-to-hand') {
-    // Revealed-card disposition is owned by resolveFlip, not the HP bearer.
-    return { ...state }
-  }
 
   if (effect.kind === 'place-source-to-support') {
     const player = state.players[context.sourcePlayerId]
@@ -840,82 +262,6 @@ const executeCardEffectCore = (
         { card: source, rested: effect.rested ?? false },
       ],
     })
-  }
-
-  if (effect.kind === 'hand-to-deck-and-draw') {
-    const playerId = context.sourcePlayerId
-    const player = state.players[playerId]
-    const drawCount = player.hand.length
-    const returned = partitionDeckReturn(player.hand)
-    const shuffledDeck = shuffle([...player.deck, ...returned.mainDeck])
-    const updatedState = updatePlayer(state, {
-      ...player,
-      hand: shuffledDeck.slice(0, drawCount),
-      deck: shuffledDeck.slice(drawCount),
-      extraDeck: [...(player.extraDeck ?? []), ...returned.extraDeck],
-    })
-
-    if (updatedState.players[playerId].deck.length > 0) {
-      return resolveBasicVictory(updatedState)
-    }
-    if (getRefreshCandidates(updatedState, playerId).length === 0) {
-      return finishWithDefeat(updatedState, playerId, 'refresh-unavailable')
-    }
-    return {
-      ...updatedState,
-      pendingRefresh: { playerId, remainingDraws: 0 },
-    }
-  }
-
-  if (effect.kind === 'deck-to-support') {
-    // Explicitly choosing zero must not move cards or open Refresh on an empty deck.
-    if (effect.amount <= 0) return state
-    const player = state.players[context.sourcePlayerId]
-    const takeAmount = Math.min(player.deck.length, effect.amount)
-    const takenCards = player.deck.slice(0, takeAmount)
-    const updatedPlayer: PlayerState = {
-      ...player,
-      deck: player.deck.slice(takeAmount),
-      supportArea: [
-        ...player.supportArea,
-        ...takenCards.map((card) => ({
-          card,
-          rested: effect.rested ?? false,
-        })),
-      ],
-    }
-    const updatedState = updatePlayer(state, updatedPlayer)
-
-    if (
-      updatedState.players[context.sourcePlayerId].deck.length > 0
-    ) {
-      return updatedState
-    }
-
-    if (
-      getRefreshCandidates(
-        updatedState,
-        context.sourcePlayerId,
-      ).length === 0
-    ) {
-      return finishWithDefeat(
-        updatedState,
-        context.sourcePlayerId,
-        'refresh-unavailable',
-      )
-    }
-
-    return {
-      ...updatedState,
-      pendingRefresh: {
-        playerId: context.sourcePlayerId,
-        remainingDraws: 0,
-      },
-    }
-  }
-
-  if (effect.kind === 'deck-to-trash') {
-    return executeDeckToTrash(state, context, effect)
   }
 
   if (effect.kind === 'break-to-trash') {
@@ -1255,48 +601,6 @@ const executeCardEffectCore = (
     )
   }
 
-  if (effect.kind === 'choose-one') {
-    // 選擇一項必須先由 expandChooseOne 換成選定模式，執行到這裡代表某條路徑漏了展開。
-    throw new GameRuleError(
-      '「選擇一項」必須先展開成選定的模式才能執行。',
-    )
-  }
-
-  if (effect.kind === 'reveal-bottom-deck') {
-    const player = state.players[context.sourcePlayerId]
-    const bottomCard = player.deck[player.deck.length - 1]
-    if (!bottomCard) {
-      if (effect.requireCard) throw new GameRuleError('牌庫沒有卡牌，無法展示恰好一張牌庫底卡。')
-      return { ...state }
-    }
-    if (effect.match) {
-      const matched = bottomCard.type === effect.match.type &&
-        (effect.match.level === undefined || bottomCard.type === 'cookie' && bottomCard.level === effect.match.level) &&
-        (effect.match.keyword === undefined || Boolean(bottomCard.keywords?.includes(effect.match.keyword))) &&
-        (effect.match.excludeCardName === undefined || bottomCard.name !== effect.match.excludeCardName)
-      return { ...state, pendingRevealTopDeck: {
-        playerId: context.sourcePlayerId, sourceInstanceId: context.sourceInstanceId,
-        sourceCardName: context.sourceCardName ?? 'Unknown', revealedCard: bottomCard, matched,
-        deckPosition: 'bottom', addMatchedToHand: effect.addMatchedToHand,
-        playMatchedAfterSourceTrash: effect.playMatchedAfterSourceTrash,
-        ...(effect.playMatchedAfterSourceTrash ? { sourceBattleEntryId: player.battleArea.find(cookie => cookie.card.instanceId === context.sourceInstanceId)?.battleEntryId } : {}),
-        nestedEffects: matched ? effect.effects ?? [] : [],
-      } }
-    }
-    if (!effect.cookieDestination || !effect.otherwiseDestination) throw new GameRuleError('牌庫底展示效果缺少去向。')
-    const remaining = player.deck.slice(0, player.deck.length - 1)
-    const destination =
-      bottomCard.type === 'cookie'
-        ? effect.cookieDestination
-        : effect.otherwiseDestination
-    return updatePlayer(
-      state,
-      destination === 'hand'
-        ? { ...player, deck: remaining, hand: [...player.hand, bottomCard] }
-        : { ...player, deck: [bottomCard, ...remaining] },
-    )
-  }
-
   if (effect.kind === 'break-to-hand') {
     const player = state.players[context.sourcePlayerId]
     const uniqueIds = [...new Set(selectedTargetIds)]
@@ -1592,10 +896,6 @@ const executeCardEffectCore = (
       : updated
   }
 
-  if (effect.kind === 'prevent-opponent-damage') {
-    return { ...state }
-  }
-
   if (effect.kind === 'set-cookie-active') {
     const targets = selectEffectTargets(
       state,
@@ -1621,226 +921,6 @@ const executeCardEffectCore = (
       ...state.cookiesSetActiveByEffectThisTurn,
       ...Object.fromEntries(targets.map(cookie => [cookie.battleEntryId ?? cookie.card.instanceId, true as const])),
     } }
-  }
-
-  if (effect.kind === 'prevent-cookie-active-next-phase') {
-    const targets = selectEffectTargets(
-      state,
-      context,
-      effect.target,
-      selectedTargetIds,
-    )
-    if (targets.length === 0) return { ...state }
-    const targetPlayerId = getTargetPlayerId(context, effect.target)
-    if (effect.discardHandToSetActive !== undefined) {
-      const existing = state.conditionalCookieActivePreventions?.[targetPlayerId] ?? []
-      const selectedIds = new Set(targets.map((target) => target.card.instanceId))
-      const sourceCardName =
-        context.sourceCardName ??
-        state.players[context.sourcePlayerId].battleArea.find(
-          (cookie) => cookie.card.instanceId === context.sourceInstanceId,
-        )?.card.name ??
-        'Unknown'
-      const retained = existing.filter(
-        (entry) => !selectedIds.has(entry.cookieInstanceId),
-      )
-      return {
-        ...state,
-        conditionalCookieActivePreventions: {
-          ...(state.conditionalCookieActivePreventions ?? {}),
-          [targetPlayerId]: [
-            ...retained,
-            ...targets.map((target) => ({
-              cookieInstanceId: target.card.instanceId,
-              discardHandToSetActive: effect.discardHandToSetActive!,
-              sourcePlayerId: context.sourcePlayerId,
-              sourceInstanceId: context.sourceInstanceId,
-              sourceCardName,
-              effectText:
-                'During your next Active Phase, discard cards from your hand to set the selected Cookie as active.',
-            })),
-          ],
-        },
-      }
-    }
-    const existing = state.preventCookieActiveNextPhase?.[targetPlayerId] ?? []
-    return {
-      ...state,
-      preventCookieActiveNextPhase: {
-        ...(state.preventCookieActiveNextPhase ?? {}),
-        [targetPlayerId]: [
-          ...new Set([
-            ...existing,
-            ...targets.map((target) => target.card.instanceId),
-          ]),
-        ],
-      },
-    }
-  }
-
-  if (effect.kind === 'play-revealed-bottom-cookie') {
-    const player = state.players[context.sourcePlayerId]
-    if (player.battleArea.some(source => source.card.instanceId === context.sourceInstanceId) ||
-      !player.discardPile.some(card => card.instanceId === context.sourceInstanceId)) {
-      throw new GameRuleError('必須先支付原來源餅乾進棄牌區的代價，才能讓展示底牌登場。')
-    }
-    const cookie = player.deck.at(-1)
-    if (!cookie || cookie.instanceId !== effect.revealedInstanceId || cookie.type !== 'cookie' ||
-      cookie.level !== 2 || !cookie.keywords?.includes('arena')) {
-      throw new GameRuleError('只能讓先前展示的同一張 LV.2 Arena 牌庫底餅乾登場。')
-    }
-    if (selectedTargetIds.length > 0) throw new GameRuleError('此效果不接受其他登場目標。')
-    if (player.battleArea.length >= 2) throw new GameRuleError('戰鬥區沒有可登場的空位。')
-    const remainingDeck = player.deck.slice(0, -1)
-    const hpCards = remainingDeck.slice(0, cookie.hp)
-    const updated = updatePlayer(state, { ...player,
-      deck: remainingDeck.slice(hpCards.length),
-      battleArea: [...player.battleArea, { card: cookie, hpCards, rested: false,
-        battleEntryId: `${cookie.instanceId}:battle:${state.nextBattleEntrySequence}`,
-        enteredFrom: 'deck', enteredTurn: state.turnNumber }],
-    })
-    const exhausted = updated.players[context.sourcePlayerId].deck.length === 0
-    if (exhausted && getRefreshCandidates(updated, context.sourcePlayerId).length === 0) {
-      return finishWithDefeat(updated, context.sourcePlayerId, 'refresh-unavailable')
-    }
-    return { ...updated, nextBattleEntrySequence: state.nextBattleEntrySequence + 1,
-      pendingOnPlay: hasCookieOnPlayEffects(cookie) ? {
-        playerId: context.sourcePlayerId, sourceInstanceId: cookie.instanceId, origin: 'deck',
-      } : null,
-      pendingRefresh: exhausted ? { playerId: context.sourcePlayerId, remainingDraws: 0,
-        ...(cookie.hp > hpCards.length ? { remainingHpSetup: [{
-          targetInstanceId: cookie.instanceId, amount: cookie.hp - hpCards.length,
-        }] } : {}),
-      } : updated.pendingRefresh,
-    }
-  }
-
-  if (effect.kind === 'require-cookie-activate-discard-hand') {
-    const targets = selectEffectTargets(
-      state,
-      context,
-      effect.target,
-      selectedTargetIds,
-    )
-    if (targets.length === 0) return { ...state }
-    const targetPlayerId = getTargetPlayerId(context, effect.target)
-    const existing = state.cookieActivateDiscardRequirements?.[targetPlayerId] ?? []
-    const selectedIds = new Set(targets.map((target) => target.card.instanceId))
-    const sourceCardName =
-      context.sourceCardName ??
-      state.players[context.sourcePlayerId].battleArea.find(
-        (cookie) => cookie.card.instanceId === context.sourceInstanceId,
-      )?.card.name ??
-      'Unknown'
-    const effectText =
-      `Until the end of your opponent's next turn, that Cookie's Activate cannot be activated unless your opponent discards ${effect.count} cards from their hand.`
-    const retained = existing.filter(
-      (entry) => !selectedIds.has(entry.cookieInstanceId),
-    )
-    return {
-      ...state,
-      cookieActivateDiscardRequirements: {
-        ...(state.cookieActivateDiscardRequirements ?? {}),
-        [targetPlayerId]: [
-          ...retained,
-          ...targets.map((target) => ({
-            cookieInstanceId: target.card.instanceId,
-            count: effect.count,
-            expiresAfterTurn: state.turnNumber + 1,
-            sourcePlayerId: context.sourcePlayerId,
-            sourceInstanceId: context.sourceInstanceId,
-            sourceCardName,
-            effectText,
-          })),
-        ],
-      },
-    }
-  }
-
-  // This is a continuous restriction read by the Item cost rules, not a
-  // one-time effect that consumes or marks the source Cookie.
-  if (effect.kind === 'require-item-activate-discard-hand') return { ...state }
-
-  if (effect.kind === 'require-cookie-attack-discard-hand') {
-    const targets = selectEffectTargets(
-      state,
-      context,
-      effect.target,
-      selectedTargetIds,
-    )
-    if (targets.length === 0) return { ...state }
-    const targetPlayerId = getTargetPlayerId(context, effect.target)
-    const existing = state.cookieAttackDiscardRequirements?.[targetPlayerId] ?? []
-    const selectedIds = new Set(targets.map((target) => target.card.instanceId))
-    const sourceCardName =
-      context.sourceCardName ??
-      state.players[context.sourcePlayerId].battleArea.find(
-        (cookie) => cookie.card.instanceId === context.sourceInstanceId,
-      )?.card.name ??
-      'Unknown'
-    const effectText =
-      `Until the end of your opponent's next turn, that Cookie cannot attack unless your opponent discards ${effect.count} cards from their hand.`
-    const retained = existing.filter(
-      (entry) => !selectedIds.has(entry.cookieInstanceId),
-    )
-    return {
-      ...state,
-      cookieAttackDiscardRequirements: {
-        ...(state.cookieAttackDiscardRequirements ?? {}),
-        [targetPlayerId]: [
-          ...retained,
-          ...targets.map((target) => ({
-            cookieInstanceId: target.card.instanceId,
-            count: effect.count,
-            expiresAfterTurn: state.turnNumber + 1,
-            sourcePlayerId: context.sourcePlayerId,
-            sourceInstanceId: context.sourceInstanceId,
-            sourceCardName,
-            effectText,
-          })),
-        ],
-      },
-    }
-  }
-
-  if (effect.kind === 'prevent-support-active-next-phase') {
-    const targetSide = effect.target.side === 'opponent' ? 'opponent' : 'self'
-    const targetPlayerId =
-      targetSide === 'opponent'
-        ? getOpponentId(context.sourcePlayerId)
-        : context.sourcePlayerId
-    const candidates = getSupportEffectCandidates(state, context, {
-      side: targetSide,
-      activeOnly: effect.target.activeOnly,
-      cardType: effect.target.cardType,
-      energyColor: effect.target.energyColor,
-      maxLevel: effect.target.maxLevel,
-      keyword: effect.target.keyword,
-    }).filter((support) =>
-      effect.target.cardName === undefined ||
-      support.card.name === effect.target.cardName,
-    )
-    const uniqueIds = [...new Set(selectedTargetIds)]
-    if (
-      uniqueIds.length !== selectedTargetIds.length ||
-      uniqueIds.length < effect.target.min ||
-      uniqueIds.length > effect.target.max
-    ) {
-      throw new GameRuleError('選擇的支援卡目標數量不合法。')
-    }
-    const candidateIds = new Set(candidates.map((support) => support.card.instanceId))
-    if (uniqueIds.some((id) => !candidateIds.has(id))) {
-      throw new GameRuleError('選擇的卡片不是合法支援卡目標。')
-    }
-    if (uniqueIds.length === 0) return { ...state }
-    const existing = state.preventSupportActiveNextPhase?.[targetPlayerId] ?? []
-    return {
-      ...state,
-      preventSupportActiveNextPhase: {
-        ...(state.preventSupportActiveNextPhase ?? {}),
-        [targetPlayerId]: [...new Set([...existing, ...uniqueIds])],
-      },
-    }
   }
 
   if (effect.kind === 'trash-to-deck-all') {
@@ -2346,34 +1426,6 @@ const executeCardEffectCore = (
     })
   }
 
-  if (effect.kind === 'modify-all-attack') {
-    const playerId =
-      effect.side === 'self'
-        ? context.sourcePlayerId
-        : getOpponentId(context.sourcePlayerId)
-    const modifiers = state.players[playerId].battleArea
-      .filter(
-        (cookie) =>
-          !isBlockedByOpponentEffectProtection(
-            cookie,
-            playerId,
-            context.sourcePlayerId,
-          ) &&
-          (!effect.energyColor || cookie.card.energyColor === effect.energyColor) &&
-          (!effect.minLevel || getCookieEffectiveLevel(cookie) >= effect.minLevel),
-      )
-      .map((cookie) => ({
-        sourceInstanceId: context.sourceInstanceId,
-        targetInstanceId: cookie.card.instanceId,
-        amount: effect.amount,
-        expiresAfterTurn: getExpirationTurn(state, effect.duration, context.sourcePlayerId),
-      }))
-    return {
-      ...state,
-      attackModifiers: [...state.attackModifiers, ...modifiers],
-    }
-  }
-
   if (effect.kind === 'trash-to-battle') {
     const candidates = getTrashCookieCandidates(state, context, effect)
     const uniqueIds = [...new Set(selectedTargetIds)]
@@ -2501,57 +1553,6 @@ const executeCardEffectCore = (
     return updated
   }
 
-  if (effect.kind === 'opponent-discard-hand') {
-    const targetPlayerId = getOpponentId(context.sourcePlayerId)
-    const targetPlayer = state.players[targetPlayerId]
-    if (targetPlayer.hand.length < effect.count) {
-      return { ...state }
-    }
-    const sourceCard = state.players[context.sourcePlayerId].battleArea.find(
-      cookie => cookie.card.instanceId === context.sourceInstanceId,
-    )?.card
-    const attackText = state.pendingBattle?.stage === 'attack-effect' &&
-      state.pendingBattle.attackerInstanceId === context.sourceInstanceId && sourceCard?.type === 'cookie'
-      ? sourceCard.attackText : undefined
-    return {
-      ...state,
-      pendingOpponentHandDiscard: {
-        playerId: targetPlayerId,
-        count: effect.count,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName: context.sourceCardName ??
-          state.players[context.sourcePlayerId].battleArea.find(
-            (c) => c.card.instanceId === context.sourceInstanceId,
-          )?.card.name ?? 'Unknown',
-        effectText: attackText ?? effect.kind,
-        destination: effect.destination,
-        handDiscardOrigin: 'effect',
-      },
-    }
-  }
-
-  if (effect.kind === 'deferred-end-of-turn') {
-    // 「Then, when your turn ends, ...」：現在只排隊，回合結束階段才結算。
-    return {
-      ...state,
-      pendingEndOfTurnEffects: [
-        ...(state.pendingEndOfTurnEffects ?? []),
-        {
-          playerId: context.sourcePlayerId,
-          sourcePlayerId: context.sourcePlayerId,
-          sourceInstanceId: context.sourceInstanceId,
-          sourceCardName: context.sourceCardName ??
-            state.players[context.sourcePlayerId].battleArea.find(
-              (c) => c.card.instanceId === context.sourceInstanceId,
-            )?.card.name ?? 'Unknown',
-          effects: effect.effects,
-          effectIndex: 0,
-        },
-      ],
-    }
-  }
-
   if (effect.kind === 'opponent-rests-support') {
     const targetPlayerId = getOpponentId(context.sourcePlayerId)
     const targetPlayer = state.players[targetPlayerId]
@@ -2576,69 +1577,6 @@ const executeCardEffectCore = (
         effectText: effect.kind,
       },
     }
-  }
-
-  if (effect.kind === 'discard-hand') {
-    const player = state.players[context.sourcePlayerId]
-    const candidates = player.hand.filter(
-      (card) =>
-        (!effect.cookieOnly || card.type === 'cookie') &&
-        (!effect.hasFlip || Boolean(card.flip)),
-    )
-    if (candidates.length < effect.count) {
-      return { ...state }
-    }
-    return {
-      ...state,
-      pendingOpponentHandDiscard: {
-        playerId: context.sourcePlayerId,
-        count: effect.count,
-        ...(effect.atLeast ? { atLeast: true } : {}),
-        ...(effect.cookieOnly ? { cookieOnly: true } : {}),
-        ...(effect.hasFlip ? { hasFlip: true } : {}),
-        destination: effect.destination,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName: context.sourceCardName ??
-          player.battleArea.find(
-            (c) => c.card.instanceId === context.sourceInstanceId,
-          )?.card.name ?? 'Unknown',
-        effectText: effect.kind,
-        handDiscardOrigin: 'effect',
-      },
-    }
-  }
-
-  if (effect.kind === 'discard-hand-then-draw-same') {
-    const player = state.players[context.sourcePlayerId]
-    return {
-      ...state,
-      pendingOpponentHandDiscard: {
-        playerId: context.sourcePlayerId,
-        count: 0,
-        atLeast: true,
-        ...(effect.energyColor ? { energyColor: effect.energyColor } : {}),
-        drawEqualDiscarded: true,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName: context.sourceCardName ??
-          player.stage?.card.name ??
-          player.battleArea.find(
-            (c) => c.card.instanceId === context.sourceInstanceId,
-          )?.card.name ?? 'Unknown',
-        effectText: effect.kind,
-      },
-    }
-  }
-
-  if (effect.kind === 'discard-hand-all') {
-    const player = state.players[context.sourcePlayerId]
-    if (player.hand.length === 0) return state
-    return updatePlayer(state, {
-      ...player,
-      hand: [],
-      discardPile: [...player.discardPile, ...player.hand],
-    })
   }
 
   if (effect.kind === 'opponent-battle-to-trash') {
@@ -3029,28 +1967,6 @@ const executeCardEffectCore = (
       nextState = checkWindsweptValleyTrigger(nextState, playerId)
     }
     return nextState
-  }
-
-  if (effect.kind === 'disable-attack') {
-    const targets = selectEffectTargets(
-      state,
-      context,
-      effect.target,
-      selectedTargetIds,
-    )
-    if (targets.length === 0) {
-      return { ...state }
-    }
-    const expirationTurn = getExpirationTurn(state, effect.duration, context.sourcePlayerId) ?? state.turnNumber
-    return {
-      ...state,
-      attackDisabledUntilTurn: {
-        ...(state.attackDisabledUntilTurn ?? {}),
-        ...Object.fromEntries(
-          targets.map((target) => [target.card.instanceId, expirationTurn]),
-        ),
-      },
-    }
   }
 
   if (effect.kind === 'trash-to-hand') {
@@ -3993,33 +2909,6 @@ const executeCardEffectCore = (
     throw new GameRuleError('Invalid field target.')
   }
 
-  if (effect.kind === 'opponent-random-discard') {
-    const targetPlayerId = getOpponentId(context.sourcePlayerId)
-    const targetHand = state.players[targetPlayerId].hand
-    if (targetHand.length === 0) return { ...state }
-    const discardCount = Math.min(effect.count, targetHand.length)
-    const shuffled = shuffle([...targetHand])
-    const discarded = shuffled.slice(0, discardCount)
-    const discardedIds = new Set(discarded.map((card) => card.instanceId))
-    const remaining = targetHand.filter(
-      (card) => !discardedIds.has(card.instanceId),
-    )
-    return {
-      ...state,
-      players: {
-        ...state.players,
-        [targetPlayerId]: {
-          ...state.players[targetPlayerId],
-          hand: remaining,
-          discardPile: [
-            ...state.players[targetPlayerId].discardPile,
-            ...discarded,
-          ],
-        },
-      },
-    }
-  }
-
   if (effect.kind === 'set-active') {
     const player = state.players[context.sourcePlayerId]
     if (effect.selectable) {
@@ -4090,373 +2979,6 @@ const executeCardEffectCore = (
     }
   }
 
-  if (effect.kind === 'reveal-top-deck') {
-    const player = state.players[context.sourcePlayerId]
-    const topCard = player.deck[0]
-    if (!topCard) return { ...state }
-
-    const matched =
-      (effect.match.type === undefined || topCard.type === effect.match.type) &&
-      (effect.match.energyColor === undefined ||
-        topCard.energyColor === effect.match.energyColor) &&
-      (effect.match.level === undefined ||
-        (topCard.type === 'cookie' && topCard.level === effect.match.level)) &&
-      (effect.match.hasFlip === undefined ||
-        (topCard.type === 'cookie' && Boolean(topCard.flip) === effect.match.hasFlip))
-
-    const sourceCardName =
-      context.sourceCardName ??
-      player.battleArea.find(
-        (c) => c.card.instanceId === context.sourceInstanceId,
-      )?.card.name ??
-      'Unknown'
-
-    return {
-      ...state,
-      pendingRevealTopDeck: {
-        playerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName,
-        revealedCard: topCard,
-        matched,
-        nestedEffects: matched ? effect.effects : (effect.otherwiseEffects ?? []),
-      },
-    }
-  }
-
-  if (effect.kind === 'shadow-milk-discard-trigger' || effect.kind === 'hand-to-trash-trigger') {
-    if (effect.effects.length === 0) return state
-    const triggerContext: EffectContext = {
-      ...context,
-      sourceCardName: context.sourceCardName ??
-        (effect.kind === 'hand-to-trash-trigger' ? effect.sourceCardName : 'Chess Piece Cookie'),
-    }
-    const requiresSelection = effect.effects.some(requiresEffectCardSelection)
-    if (requiresSelection) {
-      return {
-        ...state,
-        pendingAbilityEffect: {
-          playerId: context.sourcePlayerId,
-          sourcePlayerId: context.sourcePlayerId,
-          sourceInstanceId: context.sourceInstanceId,
-          sourceCardName: triggerContext.sourceCardName,
-          sourceKind: 'skill',
-          effects: effect.effects,
-          effectIndex: 0,
-        },
-      }
-    }
-    let nextState = state
-    for (const nested of effect.effects) {
-      nextState = executeCardEffect(nextState, triggerContext, nested, [], shuffle)
-      if (nextState.status !== 'playing') break
-    }
-    return nextState
-  }
-
-  if (effect.kind === 'prevent-refresh-cookie-break' || effect.kind === 'refresh-cookie-break-count') {
-    return state
-  }
-
-  if (effect.kind === 'play-extra-deck-cookie') {
-    const player = state.players[context.sourcePlayerId]
-    const candidates = getExtraDeckPlayCandidates(
-      state,
-      context.sourcePlayerId,
-      effect.cardName,
-    )
-    if (candidates.length === 0) return state
-    const sourceCardName =
-      context.sourceCardName ??
-      player.battleArea.find(
-        (cookie) => cookie.card.instanceId === context.sourceInstanceId,
-      )?.card.name ??
-      'Unknown'
-    return {
-      ...state,
-      pendingExtraDeckAttack: {
-        playerId: context.sourcePlayerId,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName,
-        cardName: effect.cardName,
-        candidateIds: candidates.map((card) => card.instanceId),
-        optional: effect.optional === true,
-        resolution: 'play',
-        ...(effect.ignorePlayRequirements
-          ? { ignorePlayRequirements: true }
-          : {}),
-        ...(effect.gainHp !== undefined ? { extraHp: effect.gainHp } : {}),
-        ...(state.pendingBattle
-          ? { battleContinuation: 'attack-effect' as const }
-          : {}),
-      },
-    }
-  }
-
-  if (effect.kind === 'activate-extra-deck-attack') {
-    const player = state.players[context.sourcePlayerId]
-    const candidates = getExtraDeckAttackCandidates(
-      state,
-      context.sourcePlayerId,
-      effect.cardName,
-    )
-    if (candidates.length === 0) return state
-    const sourceCardName =
-      context.sourceCardName ??
-      player.battleArea.find(
-        (cookie) => cookie.card.instanceId === context.sourceInstanceId,
-      )?.card.name ??
-      'Unknown'
-    // Keep the choice explicit even when this effect is reached outside the
-    // ordinary battle resolver.  The attack resolver handles the same shape
-    // before executing the effect so it can preserve its attack continuation.
-    return {
-      ...state,
-      pendingExtraDeckAttack: {
-        playerId: context.sourcePlayerId,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName,
-        cardName: effect.cardName,
-        candidateIds: candidates.map((card) => card.instanceId),
-        optional: effect.optional !== false,
-        ...(state.pendingBattle ? { battleContinuation: 'attack-effect' as const } : {}),
-      },
-    }
-  }
-
-  if (effect.kind === 'activate-extra-deck-skill') {
-    const player = state.players[context.sourcePlayerId]
-    const candidates = getExtraDeckSkillCandidates(
-      state,
-      context.sourcePlayerId,
-      effect.cardName,
-      effect.skillTrigger,
-    )
-    if (candidates.length === 0) return state
-    const sourceCardName =
-      context.sourceCardName ??
-      player.battleArea.find(
-        (cookie) => cookie.card.instanceId === context.sourceInstanceId,
-      )?.card.name ??
-      'Unknown'
-    return {
-      ...state,
-      pendingExtraDeckAttack: {
-        playerId: context.sourcePlayerId,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName,
-        cardName: effect.cardName,
-        candidateIds: candidates.map((card) => card.instanceId),
-        optional: effect.optional !== false,
-        resolution: 'skill',
-        skillTrigger: effect.skillTrigger,
-        ...(state.pendingBattle
-          ? { battleContinuation: 'attack-effect' as const }
-          : {}),
-      },
-    }
-  }
-
-  if (effect.kind === 'inspect-deck') {
-    const deckPlayerId =
-      effect.side === 'opponent'
-        ? getOpponentId(context.sourcePlayerId)
-        : context.sourcePlayerId
-    const player = state.players[deckPlayerId]
-    const deckCards = player.deck.slice(0, effect.lookCount)
-    const remainingDeck = player.deck.slice(effect.lookCount)
-    const updatedPlayer = { ...player, deck: remainingDeck }
-    const nextState = {
-      ...updatePlayer(state, updatedPlayer),
-      players: {
-        ...state.players,
-        [deckPlayerId]: updatedPlayer,
-      },
-    }
-    const sourceCardName =
-      context.sourceCardName ??
-      state.players[context.sourcePlayerId].battleArea.find(
-        (c) => c.card.instanceId === context.sourceInstanceId,
-      )?.card.name ??
-      'Unknown'
-
-    if (deckCards.length < effect.lookCount && !nextState.pendingRefresh) {
-      const candidates = getRefreshCandidates(nextState, deckPlayerId)
-      if (candidates.length === 0) {
-        return finishWithDefeat(nextState, deckPlayerId, 'refresh-unavailable')
-      }
-      return {
-        ...nextState,
-        pendingRefresh: { playerId: deckPlayerId, remainingDraws: 0 },
-        pendingInspectDeck: {
-          playerId: context.sourcePlayerId,
-          ...(deckPlayerId !== context.sourcePlayerId ? { deckPlayerId } : {}),
-          sourceInstanceId: context.sourceInstanceId,
-          sourceCardName,
-          revealedCards: deckCards,
-          lookCount: effect.lookCount,
-          pickCount: effect.pickCount,
-          restDestination: effect.restDestination,
-          pickDestination: effect.pickDestination,
-          pickSupportRested: effect.pickSupportRested,
-          filterColor: effect.filterColor,
-          filterType: effect.filterType,
-          filterKeyword: effect.filterKeyword,
-          filterHasSpecialPlay: effect.filterHasSpecialPlay,
-          optionalPick: effect.optionalPick,
-          ...(effect.revealPicked !== undefined ? { revealPicked: effect.revealPicked } : {}),
-          extraHp: effect.extraHp,
-        },
-      }
-    }
-
-    return {
-      ...nextState,
-      pendingInspectDeck: {
-        playerId: context.sourcePlayerId,
-        ...(deckPlayerId !== context.sourcePlayerId ? { deckPlayerId } : {}),
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName,
-        revealedCards: deckCards,
-        lookCount: effect.lookCount,
-        pickCount: effect.pickCount,
-        restDestination: effect.restDestination,
-        pickDestination: effect.pickDestination,
-        pickSupportRested: effect.pickSupportRested,
-        filterColor: effect.filterColor,
-        filterType: effect.filterType,
-        filterKeyword: effect.filterKeyword,
-        filterHasSpecialPlay: effect.filterHasSpecialPlay,
-        optionalPick: effect.optionalPick,
-        ...(effect.revealPicked !== undefined ? { revealPicked: effect.revealPicked } : {}),
-        extraHp: effect.extraHp,
-      },
-    }
-  }
-
-  if (effect.kind === 'draw-up-to-opponent-fainted-this-turn') {
-    const opponentId = getOpponentId(context.sourcePlayerId)
-    const faintedCount = state.cookiesFaintedThisTurn?.[opponentId] ?? 0
-    const drawMax = faintedCount * effect.amountPerFainted
-    if (drawMax <= 0) {
-      return state
-    }
-    return {
-      ...state,
-      pendingDrawUpTo: {
-        playerId: context.sourcePlayerId,
-        max: drawMax,
-        sourcePlayerId: context.sourcePlayerId,
-        sourceInstanceId: context.sourceInstanceId,
-        sourceCardName: context.sourceCardName ?? 'Unknown',
-        condition: effect.condition,
-      },
-    }
-  }
-
-  if (effect.kind === 'prevent-effect-damage') {
-    const targets = selectEffectTargets(
-      state,
-      context,
-      effect.target,
-      selectedTargetIds,
-    )
-    const expirationTurn =
-      effect.duration === 'until-source-next-turn'
-        ? state.turnNumber + 1
-        : state.turnNumber
-    return {
-      ...state,
-      effectDamagePreventedUntilTurn: {
-        ...(state.effectDamagePreventedUntilTurn ?? {}),
-        ...Object.fromEntries(
-          targets.map((target) => [target.card.instanceId, expirationTurn]),
-        ),
-      },
-    }
-  }
-
-  if (
-    effect.kind === 'optional-cost-attack' ||
-    effect.kind === 'disable-block' ||
-    effect.kind === 'disable-traps' ||
-    effect.kind === 'multiply-attack-damage'
-  ) {
-    if (effect.kind === 'disable-block') {
-      const opponentId = context.sourcePlayerId === 'player-one' ? 'player-two' : 'player-one'
-      return {
-        ...state,
-        blockDisabledUntilTurn: {
-          ...(state.blockDisabledUntilTurn ?? {}),
-          [opponentId]: state.turnNumber,
-        },
-      }
-    }
-    if (effect.kind === 'disable-traps' && state.pendingBattle) {
-      return {
-        ...state,
-        pendingBattle: {
-          ...state.pendingBattle,
-          trapsDisabled: true,
-        },
-      }
-    }
-    return state
-  }
-
-  if (effect.kind === 'prevent-opponent-on-play') {
-    const targetPlayerId = getOpponentId(context.sourcePlayerId)
-    if (effect.minLevel !== undefined) {
-      const previous = state.onPlayDisabledMinLevelUntilTurn?.[targetPlayerId]
-      const minLevel = previous?.turn === state.turnNumber
-        ? Math.min(previous.minLevel, effect.minLevel)
-        : effect.minLevel
-      return {
-        ...state,
-        onPlayDisabledMinLevelUntilTurn: {
-          ...(state.onPlayDisabledMinLevelUntilTurn ?? {}),
-          [targetPlayerId]: { turn: state.turnNumber, minLevel },
-        },
-      }
-    }
-    return {
-      ...state,
-      onPlayDisabledUntilTurn: {
-        ...(state.onPlayDisabledUntilTurn ?? {}),
-        [targetPlayerId]: state.turnNumber,
-      },
-    }
-  }
-
-  if (effect.kind === 'replace-opponent-on-play') {
-    const targetPlayerId = getOpponentId(context.sourcePlayerId)
-    return {
-      ...state,
-      onPlayReplacementUntilTurn: {
-        ...(state.onPlayReplacementUntilTurn ?? {}),
-        [targetPlayerId]: {
-          turn: state.turnNumber,
-          cost: effect.cost,
-          effects: effect.effects,
-          effectText: effect.effectText,
-        },
-      },
-    }
-  }
-
-  if (effect.kind === 'prevent-opponent-hp-gain') {
-    const targetPlayerId = getOpponentId(context.sourcePlayerId)
-    return {
-      ...state,
-      preventHpGainThisTurn: {
-        ...(state.preventHpGainThisTurn ?? {}),
-        [targetPlayerId]: true,
-      },
-    }
-  }
 
   if (effect.kind === 'hp-to-trash-all') {
     // Keep the legacy no-selector path byte-for-byte equivalent in terms of
@@ -4549,63 +3071,6 @@ const executeCardEffectCore = (
     })
   }
 
-  if (effect.kind === 'reveal-hand') {
-    const candidates = getEffectSelectionCandidates(state, context, effect)
-    if (!effect.selectCard) {
-      if (effect.viewAll && effect.side === 'opponent') {
-        const viewerId = context.sourcePlayerId
-        const targetPlayerId = getOpponentId(viewerId)
-        return {
-          ...state,
-          handInspectionResults: {
-            ...state.handInspectionResults,
-            [viewerId]: {
-              sequence: (state.handInspectionResults?.[viewerId]?.sequence ?? 0) + 1,
-              sourceInstanceId: context.sourceInstanceId,
-              targetPlayerId,
-              cards: [...candidates],
-            },
-          },
-        }
-      }
-      return state
-    }
-    const selectedIds = [...new Set(selectedTargetIds)]
-    const minAmount = effect.minAmount ?? effect.amount
-    const maxAmount = effect.maxAmount ?? effect.amount
-    const selectedCards = selectedIds.map((instanceId) =>
-      candidates.find((card) => card.instanceId === instanceId),
-    )
-    if (
-      selectedIds.length < minAmount ||
-      selectedIds.length > maxAmount ||
-      selectedIds.length !== selectedTargetIds.length ||
-      selectedCards.some((card) => card === undefined) ||
-      (effect.levelSum !== undefined && (
-        selectedCards.some((card) => card?.type !== 'cookie') ||
-        selectedCards.reduce(
-          (sum, card) => sum + (card?.type === 'cookie' ? card.level : 0),
-          0,
-        ) !== effect.levelSum
-      ))
-    ) {
-      throw new GameRuleError('展示的手牌不符合卡牌效果條件。')
-    }
-    return {
-      ...state,
-      costRecord: {
-        ...state.costRecord,
-        revealedHandCardInstanceIds: selectedIds,
-        revealedHandSourceInstanceId: context.sourceInstanceId,
-      },
-    }
-  }
-
-  // Persistent effect-damage auras are evaluated at the moment a damage
-  // effect resolves; they must not be materialized as one-time modifiers.
-  if (effect.kind === 'modify-all-effect-damage') {
-    return state
-  }
 
   if (!('target' in effect)) {
     throw new GameRuleError('此效果需要目標。')
@@ -4631,25 +3096,6 @@ const executeCardEffectCore = (
     ? undefined
     : getTargetPlayerId(context, effect.target)
 
-  if (effect.kind === 'set-cookie-level') {
-    if (targets.length === 0) return state
-
-    let nextState = state
-    for (const [ownerId, ownedTargets] of groupTargetsByOwner(state, targets)) {
-      const selectedIds = new Set(
-        ownedTargets.map((target) => target.card.instanceId),
-      )
-      nextState = updatePlayer(nextState, {
-        ...nextState.players[ownerId],
-        battleArea: nextState.players[ownerId].battleArea.map((cookie) =>
-          selectedIds.has(cookie.card.instanceId)
-            ? { ...cookie, levelOverride: effect.level }
-            : cookie,
-        ),
-      })
-    }
-    return nextState
-  }
 
   if (
     effect.kind === 'damage' ||
@@ -4929,60 +3375,6 @@ const executeCardEffectCore = (
     return collectAfterDamageEffectsFromIds(damageState, damagedInstanceIds)
   }
 
-  if (effect.kind === 'prevent-knockout') {
-    throw new GameRuleError('防止昏厥效果必須在陷阱戰鬥流程中執行。')
-  }
-
-  if (effect.kind === 'view-hp') {
-    if (targets.length === 0) return { ...state }
-    const viewerId = context.sourcePlayerId
-    return {
-      ...state,
-      hpInspectionResults: {
-        ...state.hpInspectionResults,
-        [viewerId]: {
-          sequence: (state.hpInspectionResults?.[viewerId]?.sequence ?? 0) + 1,
-          sourceInstanceId: context.sourceInstanceId,
-          piles: targets.map((target) => ({
-            targetInstanceId: target.card.instanceId,
-            targetCardName: target.card.name,
-            cards: [...target.hpCards],
-          })),
-        },
-      },
-    }
-  }
-
-  if (effect.kind === 'disable-flip') {
-    const nextState: GameState = {
-      ...state,
-      flipDisabledUntilTurn: {
-        ...(state.flipDisabledUntilTurn ?? {}),
-        ...Object.fromEntries(
-          targets.map((target) => [
-            target.card.instanceId,
-            state.turnNumber,
-          ]),
-        ),
-      },
-    }
-    if (
-      effect.trashSourceIfTargetLevel !== undefined &&
-      targets.some((target) => getCookieEffectiveLevel(target) === effect.trashSourceIfTargetLevel)
-    ) {
-      const sourcePlayer = nextState.players[context.sourcePlayerId]
-      const sourceStage = sourcePlayer.stage
-      if (sourceStage?.card.instanceId === context.sourceInstanceId) {
-        return updatePlayer(nextState, {
-          ...sourcePlayer,
-          stage: null,
-          discardPile: [...sourcePlayer.discardPile, sourceStage.card],
-        })
-      }
-    }
-    return nextState
-  }
-
   if (effect.kind === 'battle-to-support') {
     const player = state.players[targetPlayerId]
     const selectedIds = new Set(
@@ -5008,320 +3400,98 @@ const executeCardEffectCore = (
     )
   }
 
-  const modifiers = targets.map((target) => ({
-    sourceInstanceId: context.sourceInstanceId,
-    targetInstanceId: target.card.instanceId,
-    amount:
-      effect.kind === 'modify-attack-by-break-count'
-        ? Math.floor(
-            (effect.countMode === 'break-level'
-              ? getBreakAreaLevel(state, context.sourcePlayerId)
-              : getBreakCount(state, context.sourcePlayerId, effect)) /
-              (effect.groupSize ?? 1),
-          ) * effect.perCount
-        : effect.kind === 'modify-attack' || effect.kind === 'modify-damage-received'
-          ? effect.amount
-          : 0,
-    expiresAfterTurn: 'duration' in effect ? getExpirationTurn(state, effect.duration, context.sourcePlayerId) : null,
-    minimumDamage:
-      effect.kind === 'modify-damage-received'
-        ? effect.minimumDamage
-        : undefined,
-    setDamageTo:
-      effect.kind === 'modify-damage-received'
-        ? effect.setDamageTo
-        : undefined,
-    ...(effect.kind === 'modify-damage-received' && effect.damageType
-      ? { damageType: effect.damageType }
-      : {}),
-  }))
-
-  if (effect.kind === 'modify-attack-cost') {
-    return {
-      ...state,
-      attackCostModifiers: [
-        ...(state.attackCostModifiers ?? []),
-        ...targets.map((target) => ({
-          sourceInstanceId: context.sourceInstanceId,
-          targetInstanceId: target.card.instanceId,
-          energyCost: { ...effect.energyCost },
-          ...(effect.operation ? { operation: effect.operation } : {}),
-          expiresAfterTurn: getExpirationTurn(state, effect.duration, context.sourcePlayerId),
-        })),
-      ],
-    }
-  }
-
-  if (
-    effect.kind === 'modify-attack' ||
-    effect.kind === 'modify-attack-by-break-count'
-  ) {
-    const updatedState: GameState = {
-      ...state,
-      attackModifiers: [...state.attackModifiers, ...modifiers],
-    }
-    if (
-      effect.kind === 'modify-attack' &&
-      effect.thenDrawUpToIfTargetRemainingHp &&
-      targets.some(
-        (target) =>
-          getCookieEffectiveHp(target) ===
-          effect.thenDrawUpToIfTargetRemainingHp!.remainingHp,
-      )
-    ) {
-      return {
-        ...updatedState,
-        pendingDrawUpTo: {
-          playerId: context.sourcePlayerId,
-          max: effect.thenDrawUpToIfTargetRemainingHp.max,
-          sourcePlayerId: context.sourcePlayerId,
-          sourceInstanceId: context.sourceInstanceId,
-          sourceCardName: context.sourceCardName ?? 'Unknown',
-        },
-      }
-    }
-    if (effect.kind === 'modify-attack' && effect.thenEffects?.length) {
-      let chainedState = updatedState
-      for (const thenEffect of effect.thenEffects) {
-        // A Then clause may carry its own condition (for example BS9-117's
-        // opponent-trash threshold).  Immediate trap/ability execution has no
-        // pending queue to re-filter this nested effect, so skip an unmet
-        // branch here just as the queued command path does.
-        if (!isEffectConditionMet(chainedState, context, thenEffect)) continue
-        // 攻擊／陷阱中的「that Cookie」必須沿用前一段已選目標，並把後續
-        // 傷害交回同一場戰鬥的 damage state machine；若直接走一般效果傷害
-        // 路徑，會立即改 HP，卻遺失 pendingBattle 的 damageTargetInstanceId。
-        if (thenEffect.kind === 'damage' && chainedState.pendingBattle) {
-          const chainedTargets = selectEffectTargets(
-            chainedState,
-            context,
-            thenEffect.target,
-            selectedTargetIds,
-          )
-          if (chainedTargets.length === 0) continue
-          const chainedTarget = chainedTargets[0]
-          const chainedTargetPlayerId = getTargetPlayerId(
-            context,
-            thenEffect.target,
-          )
-          const chainedAmount = getEffectDamageAmount(
-            chainedState,
-            context,
-            thenEffect.amount,
-            chainedTarget.card.instanceId,
-          )
-          const queuedFlipDamage = beginEffectDamageSequence(
-            chainedState,
-            context,
-            [{
-              playerId: chainedTargetPlayerId,
-              instanceId: chainedTarget.card.instanceId,
-              damage: chainedAmount,
-            }],
-          )
-          if (queuedFlipDamage) {
-            chainedState = queuedFlipDamage
-          } else {
-            chainedState = {
-              ...chainedState,
-              pendingBattle: {
-                ...chainedState.pendingBattle,
-                stage: 'damage',
-                remainingDamage: chainedAmount,
-                damagePlayerId: chainedTargetPlayerId,
-                damageTargetInstanceId: chainedTarget.card.instanceId,
-                suspendedAttackDamage:
-                  chainedState.pendingBattle.declaredDamage,
-              },
-            }
-          }
-          continue
-        }
-        chainedState = executeCardEffect(
-          chainedState,
-          context,
-          thenEffect,
-          selectedTargetIds,
-          shuffle,
-        )
-        if (chainedState.status !== 'playing') break
-      }
-      return chainedState
-    }
-    return updatedState
-  }
-
-  return {
-    ...state,
-    damageReceivedModifiers: [
-      ...state.damageReceivedModifiers,
-      ...modifiers,
-    ],
-  }
+  const exhaustive: never = effect
+  throw new Error(`Unhandled core effect: ${String((exhaustive as { kind?: unknown })?.kind)}`)
 }
 
-/**
- * 效果傷害必須沿用戰鬥的逐點傷害流程，才能在每一張 HP 卡翻開時觸發
- * FLIP。沒有可翻開的 FLIP 卡時仍可沿用原本的同步路徑，避免讓不需要玩家
- * 決策的效果平白多出一個戰鬥視窗。
- */
-const hasEffectDamageFlip = (
-  state: GameState,
-  targets: readonly EffectDamageTarget[],
-): boolean =>
-  targets.some(({ playerId, instanceId, damage }) => {
-    if (damage <= 0) return false
-    const cookie = state.players[playerId].battleArea.find(
-      (candidate) => candidate.card.instanceId === instanceId,
-    )
-    if (!cookie) return false
-    const firstRemovedIndex = Math.max(0, cookie.hpCards.length - damage)
-    return cookie.hpCards
-      .slice(firstRemovedIndex)
-      // Attached-HP FLIPs store their recovery separately from effects, but
-      // must still offer payment before the damaged Cookie can faint.
-      .some((card) => Boolean(card.flip && (
-        card.flip.effects.length > 0 || (card.flip.attachedHpBonus ?? 0) > 0
-      )))
-  })
+const remainingCoreKinds = [
+  'damage-all',
+  'place-source-to-support',
+  'break-to-trash',
+  'trash-to-break',
+  'gain-hp',
+  'hand-to-break',
+  'hand-to-battle',
+  'opponent-trash-to-break',
+  'break-to-hand',
+  'hand-to-hp',
+  'hp-to-hand',
+  'cycle-hp',
+  'transfer-hp',
+  'set-cookie-active',
+  'trash-to-deck-all',
+  'support-to-hp',
+  'battle-to-deck-top',
+  'rest-support',
+  'rest-support-and-damage',
+  'equip-source',
+  'support-to-trash',
+  'support-to-hand',
+  'hand-to-support',
+  'trash-to-battle',
+  'trash-to-support',
+  'opponent-rests-support',
+  'opponent-battle-to-trash',
+  'make-faint',
+  'field-to-trash',
+  'field-to-trash-all',
+  'field-to-deck-bottom-all',
+  'trash-to-hand',
+  'equipped-to-hp',
+  'trash-to-deck',
+  'hp-to-support',
+  'break-to-battle',
+  'support-to-battle',
+  'break-source-to-battle',
+  'stage-source-to-deck',
+  'stage-source-to-trash',
+  'battle-to-break',
+  'break-to-hand-by-level-sum',
+  'hand-to-break-by-level-sum',
+  'hp-to-trash',
+  'return-to-hand',
+  'return-to-deck-bottom',
+  'field-to-deck-bottom',
+  'set-active',
+  'hp-to-trash-all',
+  'rest-cookie',
+  'break-source-to-trash',
+  'damage',
+  'damage-by-break-count',
+  'damage-by-break-level-difference',
+  'split-damage',
+  'battle-to-support',
+] as const satisfies readonly RemainingCoreKind[]
 
-const getEffectDamageContinuation = (
-  state: GameState,
-): EffectDamageContinuation => {
-  if (state.pendingAbilityEffect) return 'ability-effect'
-  if (state.pendingBattle?.stage === 'attack-effect') {
-    return 'attack-effect'
-  }
-  if (state.pendingBattle?.stage === 'trap') return 'after-trap'
-  return 'finish-battle'
+const REMAINING_CORE_HANDLERS = Object.fromEntries(
+  remainingCoreKinds.map((kind) => [
+    kind,
+    (state: GameState, effect: Extract<CardEffect, { kind: RemainingCoreKind }>, exec: Parameters<EffectHandlerMap[RemainingCoreKind]>[2]) =>
+      executeRemainingCoreEffect(state, effect, exec),
+  ]),
+) as Pick<EffectHandlerMap, RemainingCoreKind>
+
+export const EFFECT_HANDLERS: EffectHandlerMap = {
+  ...DRAW_AND_HAND_HANDLERS,
+  ...EXTRA_AND_DECK_HANDLERS,
+  ...MODIFIER_HANDLERS,
+  ...REMAINING_CORE_HANDLERS,
 }
 
-/**
- * 建立效果傷害的 PendingBattle。這個 helper 只負責把傷害交給既有的
- * resolveNextDamage／resolveFlip state machine；非傷害 HP 移動不會經過這裡。
- */
-export const beginEffectDamageSequence = (
-  state: GameState,
-  context: EffectContext,
-  targets: readonly EffectDamageTarget[],
-  forceSequence = false,
-): GameState | null => {
-  const normalizedTargets = targets.filter((target) => target.damage > 0)
-  if (
-    normalizedTargets.length === 0 ||
-    (!forceSequence && !hasEffectDamageFlip(state, normalizedTargets))
-  ) {
-    return null
-  }
-
-  const [first, ...remainingTargets] = normalizedTargets
-  const existingBattle = state.pendingBattle
-  const continuation = getEffectDamageContinuation(state)
-  const pendingBattle: PendingBattle = existingBattle
-    ? {
-        ...existingBattle,
-        targetInstanceId: first.instanceId,
-        declaredDamage: first.damage,
-        remainingDamage: first.damage,
-        stage: 'damage',
-        revealedHpCard: null,
-        damagePlayerId: first.playerId,
-        damageTargetInstanceId: first.instanceId,
-        damagedInstanceIds: [],
-      }
-    : {
-        attackerPlayerId: context.sourcePlayerId,
-        defenderPlayerId: first.playerId,
-        attackerInstanceId: context.sourceInstanceId,
-        targetInstanceId: first.instanceId,
-        declaredDamage: first.damage,
-        remainingDamage: first.damage,
-        stage: 'damage',
-        trapUsed: true,
-        revealedHpCard: null,
-        preventKnockoutTargetIds: [],
-        faintedColors: [],
-        attackEffects: [],
-        attackEffectIndex: 0,
-        damagePlayerId: first.playerId,
-        damageTargetInstanceId: first.instanceId,
-        damagedInstanceIds: [],
-      }
-
-  return {
-    ...state,
-    pendingBattle: {
-      ...pendingBattle,
-      effectDamageSequence: {
-        remainingTargetInstanceIds: remainingTargets.map(
-          (target) => target.instanceId,
-        ),
-        damageSourcePlayerId: context.sourcePlayerId,
-        ...(isArenaEffectSource(state, context) ? { arenaBreakEntryContext: { ...context } } : {}),
-        damage: first.damage,
-        originalAttackTargetInstanceId: existingBattle?.targetInstanceId,
-        remainingTargets: remainingTargets.map((target) => ({ ...target })),
-        continuation,
-        ...(continuation === 'ability-effect' && state.pendingAbilityEffect
-          ? { continuationSourceInstanceId: state.pendingAbilityEffect.sourceInstanceId }
-          : {}),
-        resumeBattleAfterAbility:
-          continuation === 'ability-effect' && Boolean(existingBattle),
-      },
-    },
-  }
-}
-
-/**
- * 兩階段選擇的第二階段（cycle-hp BS4-030 / hand-to-hp BS4-044）：把最多
- * 1 張手牌放回目標餅乾 HP 最上方。目標在第一階段昏厥離場時不允許呼叫
- * （引擎不會建立該決策），`handCardInstanceId` 省略時視為略過放置。
- */
-export const placeHandCardOnHp = (
-  state: GameState,
-  context: EffectContext,
-  targetInstanceId: string,
-  handCardInstanceId?: string,
-  effect?: HandToHpEffect,
-): GameState => {
-  if (state.status !== 'playing') {
-    throw new GameRuleError('只有進行中的遊戲可以執行卡牌效果。')
-  }
-  const player = state.players[context.sourcePlayerId]
-  const target = player.battleArea.find(
-    (cookie) => cookie.card.instanceId === targetInstanceId,
-  )
-  if (!target) {
-    throw new GameRuleError('目標餅乾已不在戰鬥區，無法放置 HP。')
-  }
-  if (state.preventHpGainThisTurn?.[context.sourcePlayerId]) return state
-  if (effect?.handPlacementRequired && !handCardInstanceId) throw new GameRuleError('選定餅乾後必須放置 1 張符合條件的手牌。')
-  const selectedCard = handCardInstanceId
-    ? getPlaceHandHpCandidates(state, context.sourcePlayerId, effect).find((card) => card.instanceId === handCardInstanceId)
-    : undefined
-  if (handCardInstanceId && !selectedCard) {
-    throw new GameRuleError('手牌中沒有這張卡。')
-  }
-  return updatePlayer(state, {
-    ...player,
-    hand: selectedCard
-      ? player.hand.filter(
-          (card) => card.instanceId !== selectedCard.instanceId,
-        )
-      : player.hand,
-    battleArea: player.battleArea.map((cookie) =>
-      cookie.card.instanceId === targetInstanceId
-        ? {
-            ...cookie,
-            hpCards: selectedCard
-              ? effect?.hpPlacement === 'bottom' ? [selectedCard, ...cookie.hpCards] : [...cookie.hpCards, selectedCard]
-              : cookie.hpCards,
-            ...(selectedCard && effect?.faceUp ? { faceUpHpCardInstanceIds: [...(cookie.faceUpHpCardInstanceIds ?? []), selectedCard.instanceId] } : {}),
-          }
-        : cookie,
+const dispatchCardEffect = createEffectDispatcher(EFFECT_HANDLERS, {
+  beforeExecute: assertCondition,
+  afterExecute: (beforeState, afterState, context, effect) =>
+    recordPresentationStep(
+      beforeState,
+      collectBreakEntryEffects(beforeState, afterState, context, effect),
     ),
-  })
-}
+})
 
-export const executeCardEffect = (state: GameState, context: EffectContext, effect: CardEffect, selectedTargetIds: string[], shuffle: Shuffle = defaultShuffle): GameState =>
-  recordPresentationStep(state, collectBreakEntryEffects(state, executeCardEffectCore(state, context, effect, selectedTargetIds, shuffle), context, effect))
+export const executeCardEffect = (
+  state: GameState,
+  context: EffectContext,
+  effect: CardEffect,
+  selectedTargetIds: string[],
+  shuffle: Shuffle = defaultShuffle,
+): GameState =>
+  dispatchCardEffect(state, context, effect, selectedTargetIds, shuffle)

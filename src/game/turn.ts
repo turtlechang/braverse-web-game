@@ -9,6 +9,11 @@ import {
 } from './effects'
 import { isChooseOneModePlayable } from './effects/choose-one'
 import { hasBlockingPending } from './pending'
+import {
+  pruneExpiredUntilTurnTrackers,
+  resetTurnEndTrackers,
+  resetTurnStartTrackers,
+} from './turn-trackers'
 import type {
   CookieCard,
   EndPhaseScope,
@@ -181,28 +186,7 @@ const activateCurrentPlayer = (state: GameState): GameState => {
     ...(Object.keys(remainingSupportPreventions).length > 0
       ? { preventSupportActiveNextPhase: remainingSupportPreventions }
       : { preventSupportActiveNextPhase: undefined }),
-    cookiesFaintedThisTurn: {
-      ...(activatedState.cookiesFaintedThisTurn ?? {}),
-      [activationState.activePlayerId]: 0,
-      [getOpponentId(activationState.activePlayerId)]: 0,
-    } as Record<PlayerId, number>,
-    cookiesFaintedThisTurnDetails: {},
-    supportCardsTrashedThisTurn: {},
-    arenaCookiesPlacedInBreakThisTurn: {},
-    itemsActivatedThisTurn: {},
-    cookiesHpReducedThisTurn: {},
-    cookiesSetActiveByEffectThisTurn: {},
-    arenaCookieDealtEffectDamageThisTurn: {},
-    cookiesPlayedFromTrashThisTurn: {},
-    cookiesPlayedFromSupportThisTurn: {},
-    cookiesPlayedFromBreakThisTurn: {},
-    cookieLevelsPlayedFromBreakThisTurn: {},
-    cookiesPlayedViaSpecialPlayThisTurn: {},
-    cookiesPlacedFromBattleToDeckThisTurn: {},
-    cookiesPlacedFromBattleToDeckBottomThisTurn: {},
-    arenaCookiesPlacedFromBattleToDeckBottomThisTurn: {},
-    extraDeckPlayUsedThisTurn: false,
-    costRecord: undefined,
+    ...resetTurnStartTrackers(activatedState, activationState.activePlayerId),
   }
 }
 
@@ -547,94 +531,11 @@ export const advancePhase = (state: GameState): GameState => {
         // matching owner and card colour/level.
         cookiesFaintedDuringOpponentPreviousTurn:
           endPhaseState.cookiesFaintedThisTurnDetails ?? {},
-        attackModifiers: endPhaseState.attackModifiers.filter(
-          (modifier) =>
-            modifier.expiresAfterTurn === null ||
-            modifier.expiresAfterTurn > state.turnNumber,
-        ),
-        damageReceivedModifiers: endPhaseState.damageReceivedModifiers.filter(
-          (modifier) =>
-            modifier.expiresAfterTurn === null ||
-            modifier.expiresAfterTurn > state.turnNumber,
-        ),
-        attackCostModifiers: (endPhaseState.attackCostModifiers ?? []).filter(
-          (modifier) =>
-            modifier.expiresAfterTurn === null ||
-            modifier.expiresAfterTurn > state.turnNumber,
-        ),
-        flipDisabledUntilTurn: Object.fromEntries(
-          Object.entries(endPhaseState.flipDisabledUntilTurn ?? {}).filter(
-            ([, turn]) => turn > state.turnNumber,
-          ),
-        ),
-        effectDamagePreventedUntilTurn: Object.fromEntries(
-          Object.entries(endPhaseState.effectDamagePreventedUntilTurn ?? {}).filter(
-            ([, turn]) => turn > state.turnNumber,
-          ),
-        ),
-        attackDisabledUntilTurn: Object.fromEntries(
-          Object.entries(endPhaseState.attackDisabledUntilTurn ?? {}).filter(
-            ([, turn]) => turn > state.turnNumber,
-          ),
-        ),
-        blockDisabledUntilTurn: Object.fromEntries(
-          Object.entries(endPhaseState.blockDisabledUntilTurn ?? {}).filter(
-            ([, turn]) => turn > state.turnNumber,
-          ),
-        ),
-        onPlayDisabledUntilTurn: Object.fromEntries(
-          Object.entries(endPhaseState.onPlayDisabledUntilTurn ?? {}).filter(
-            ([, turn]) => turn > state.turnNumber,
-          ),
-        ),
-        onPlayDisabledMinLevelUntilTurn: Object.fromEntries(
-          Object.entries(endPhaseState.onPlayDisabledMinLevelUntilTurn ?? {}).filter(
-            ([, restriction]) => restriction.turn > state.turnNumber,
-          ),
-        ),
-        onPlayReplacementUntilTurn: Object.fromEntries(
-          Object.entries(endPhaseState.onPlayReplacementUntilTurn ?? {}).filter(
-            ([, replacement]) => replacement.turn > state.turnNumber,
-          ),
-        ),
-        cookieActivateDiscardRequirements: Object.fromEntries(
-          Object.entries(endPhaseState.cookieActivateDiscardRequirements ?? {})
-            .map(([playerId, requirements]) => [
-              playerId,
-              requirements.filter(
-                (requirement) => requirement.expiresAfterTurn > state.turnNumber,
-              ),
-            ])
-            .filter(([, requirements]) => requirements.length > 0),
-        ),
-        cookieAttackDiscardRequirements: Object.fromEntries(
-          Object.entries(endPhaseState.cookieAttackDiscardRequirements ?? {})
-            .map(([playerId, requirements]) => [
-              playerId,
-              requirements.filter(
-                (requirement) => requirement.expiresAfterTurn > state.turnNumber,
-              ),
-            ])
-            .filter(([, requirements]) => requirements.length > 0),
-        ),
+        ...pruneExpiredUntilTurnTrackers(endPhaseState, state.turnNumber),
         activePlayerId: getOpponentId(state.activePlayerId),
         turnNumber: state.turnNumber + 1,
         phase: 'active',
-        supportPlacedThisTurn: false,
-        supportAreaDecreasedThisTurn: {},
-        cookiesGainedHpThisTurn: {},
-        preventHpGainThisTurn: {},
-        cookiesPlayedFromTrashThisTurn: {},
-        cookiesPlayedFromSupportThisTurn: {},
-        cookiesPlayedFromBreakThisTurn: {},
-        cookieLevelsPlayedFromBreakThisTurn: {},
-        cookiesPlayedViaSpecialPlayThisTurn: {},
-        cookiesPlacedFromBattleToDeckThisTurn: {},
-        cookiesPlacedFromBattleToDeckBottomThisTurn: {},
-        arenaCookiesPlacedFromBattleToDeckBottomThisTurn: {},
-        skillUsesThisTurn: [],
-        cookiesSetActiveByEffectThisTurn: {},
-        costRecord: undefined,
+        ...resetTurnEndTrackers(),
       }
     }
   }
