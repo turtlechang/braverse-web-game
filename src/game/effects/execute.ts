@@ -3479,7 +3479,12 @@ export const EFFECT_HANDLERS: EffectHandlerMap = {
 }
 
 const dispatchCardEffect = createEffectDispatcher(EFFECT_HANDLERS, {
-  beforeExecute: assertCondition,
+  beforeExecute: (state, context, effect) => {
+    if (state.status !== 'playing') {
+      throw new GameRuleError('只有進行中的遊戲可以執行卡牌效果。')
+    }
+    assertCondition(state, context, effect)
+  },
   afterExecute: (beforeState, afterState, context, effect) =>
     recordPresentationStep(
       beforeState,

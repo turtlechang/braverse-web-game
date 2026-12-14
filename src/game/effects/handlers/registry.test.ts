@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EFFECT_HANDLERS } from '../execute'
+import { EFFECT_HANDLERS, executeCardEffect } from '../execute'
 import { assertNeverEffect, createEffectDispatcher } from './registry'
 import type { CardEffect, GameState } from '../../types'
 import { createInitialTurnTrackers } from '../../turn-trackers'
@@ -71,5 +71,20 @@ describe('EffectHandlerMap registry', () => {
     expect(() => assertNeverEffect(invalidEffect as never)).toThrow(
       'Unhandled CardEffect kind: non-existent-effect-kind',
     )
+  })
+
+  it('rejects executeCardEffect when state.status is not playing', () => {
+    const finishedState: GameState = {
+      ...createMinimalState(),
+      status: 'finished',
+    }
+    expect(() =>
+      executeCardEffect(
+        finishedState,
+        { sourcePlayerId: 'player-one', sourceInstanceId: 'source-1' },
+        { kind: 'draw', amount: 1 },
+        [],
+      ),
+    ).toThrow('只有進行中的遊戲可以執行卡牌效果。')
   })
 })
