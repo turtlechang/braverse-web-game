@@ -1,5 +1,5 @@
 import { getBattleCookiePositionCostCandidates } from '../game/battle-position-cost'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { describeOpeningDeal } from '../game/presentation'
 import type {
   GameCommand,
@@ -49,6 +49,7 @@ import {
   opponentOfId,
   toggleCappedCardSelection,
 } from './matchControllerShared'
+import { useBattleSelectionState } from './useBattleSelectionState'
 import { registerIssueBundleProvider } from './issueBundleSource'
 
 
@@ -76,70 +77,78 @@ export function useOnlineMatchController(params: {
   const activePlayer = game.players[game.activePlayerId]
 
   const [message, setMessage] = useState('對局已開始。')
-  const [selectedTrapId, setSelectedTrapIdState] = useState<string | null>(null)
-  const [selectedTrapPositionCostIds, setSelectedTrapPositionCostIds] = useState<string[]>([])
-  const setSelectedTrapId = useCallback((trapId: string | null) => {
-    if (trapId !== selectedTrapId) setSelectedTrapPositionCostIds([])
-    setSelectedTrapIdState(trapId)
-  }, [selectedTrapId])
-  const [selectedTrapCostOptionIndex, setSelectedTrapCostOptionIndex] = useState(0)
-  const [selectedTrapTrashCookieToBreakAreaIds, setSelectedTrapTrashCookieToBreakAreaIds] =
-    useState<string[]>([])
-  const [selectedTrapHandToBreakIds, setSelectedTrapHandToBreakIds] = useState<
-    string[]
-  >([])
-  const [selectedTrapDiscardIds, setSelectedTrapDiscardIds] = useState<
-    string[]
-  >([])
-  const [selectedTrapTrashBattleCookieIds, setSelectedTrapTrashBattleCookieIds] =
-    useState<string[]>([])
-  const [trapSelectNoTarget, setTrapSelectNoTarget] = useState(false)
-  const [selectedTrapTargetId, setSelectedTrapTargetId] = useState<string | null>(null)
-  const [selectedTrapEffectTargets, setSelectedTrapEffectTargets] = useState<string[][]>([])
-  const [selectedTrapSelfTargetId, setSelectedTrapSelfTargetId] = useState<string | null>(null)
-  const [selectedTrapSupportTrashIds, setSelectedTrapSupportTrashIds] = useState<string[]>([])
-  const [pendingResponseMode, setPendingResponseMode] = useState<
-    'trap' | 'blocker' | 'attack-response' | null
-  >(null)
-  const [selectedBlockerId, setSelectedBlockerId] = useState<string | null>(null)
-  const [selectedBlockerPaymentIds, setSelectedBlockerPaymentIds] = useState<string[]>([])
-  const [selectedBlockerDiscardIds, setSelectedBlockerDiscardIds] = useState<string[]>([])
-  const [selectedAttackResponseId, setSelectedAttackResponseId] = useState<string | null>(null)
-  const [selectedAttackResponseSupportToTrashIds, setSelectedAttackResponseSupportToTrashIds] = useState<string[]>([])
-  const [selectedAttackResponseTrashToDeckIds, setSelectedAttackResponseTrashToDeckIds] =
-    useState<string[]>([])
-  const [selectedAttackResponseDiscardIds, setSelectedAttackResponseDiscardIds] =
-    useState<string[]>([])
-  const [selectedFlipDiscardIds, setSelectedFlipDiscardIds] = useState<
-    string[]
-  >([])
-  const [selectedFaintTargetIds, setSelectedFaintTargetIds] = useState<
-    string[]
-  >([])
-  const [selectedFaintPaymentIds, setSelectedFaintPaymentIds] = useState<
-    string[]
-  >([])
-  const [selectedFaintCostHandIds, setSelectedFaintCostHandIds] = useState<
-    string[]
-  >([])
-  const [selectedFaintCostSupportIds, setSelectedFaintCostSupportIds] = useState<
-    string[]
-  >([])
-  const [
+  const {
+    selectedTrapId,
+    setSelectedTrapId,
+    selectedTrapPositionCostIds,
+    setSelectedTrapPositionCostIds,
+    selectedTrapPaymentIds,
+    setSelectedTrapPaymentIds,
+    selectedTrapCostOptionIndex,
+    setSelectedTrapCostOptionIndex,
+    selectedTrapTrashCookieToBreakAreaIds,
+    setSelectedTrapTrashCookieToBreakAreaIds,
+    selectedTrapHandToBreakIds,
+    setSelectedTrapHandToBreakIds,
+    selectedTrapDiscardIds,
+    setSelectedTrapDiscardIds,
+    selectedTrapTrashBattleCookieIds,
+    setSelectedTrapTrashBattleCookieIds,
+    trapSelectNoTarget,
+    setTrapSelectNoTarget,
+    selectedTrapTargetId,
+    setSelectedTrapTargetId,
+    selectedTrapEffectTargets,
+    setSelectedTrapEffectTargets,
+    selectedTrapSelfTargetId,
+    setSelectedTrapSelfTargetId,
+    pendingResponseMode,
+    setPendingResponseMode,
+    selectedTrapSupportToHandIds,
+    setSelectedTrapSupportToHandIds,
+    selectedTrapSupportTrashIds,
+    setSelectedTrapSupportTrashIds,
+    selectedTrapHandToSupportIds,
+    setSelectedTrapHandToSupportIds,
+    selectedTrapTrashToDeckIds,
+    setSelectedTrapTrashToDeckIds,
+    selectedBlockerId,
+    setSelectedBlockerId,
+    selectedBlockerPaymentIds,
+    setSelectedBlockerPaymentIds,
+    selectedBlockerDiscardIds,
+    setSelectedBlockerDiscardIds,
+    selectedAttackResponseId,
+    setSelectedAttackResponseId,
+    selectedAttackResponseSupportToTrashIds,
+    setSelectedAttackResponseSupportToTrashIds,
+    selectedAttackResponseTrashToDeckIds,
+    setSelectedAttackResponseTrashToDeckIds,
+    selectedAttackResponseDiscardIds,
+    setSelectedAttackResponseDiscardIds,
+    selectedFlipDiscardIds,
+    setSelectedFlipDiscardIds,
+    selectedFaintTargetIds,
+    setSelectedFaintTargetIds,
+    selectedFaintPaymentIds,
+    setSelectedFaintPaymentIds,
+    selectedFaintCostHandIds,
+    setSelectedFaintCostHandIds,
+    selectedFaintCostSupportIds,
+    setSelectedFaintCostSupportIds,
     selectedFaintCostSupportToHandIds,
     setSelectedFaintCostSupportToHandIds,
-  ] = useState<string[]>([])
-  const [selectedAfterDamageTargetIds, setSelectedAfterDamageTargetIds] =
-    useState<string[]>([])
-  const [selectedOpponentDiscardIds, setSelectedOpponentDiscardIds] =
-    useState<string[]>([])
-  const [selectedOpponentDiscardPlacementById, setSelectedOpponentDiscardPlacementById] =
-    useState<Record<string, 'top' | 'bottom'>>({})
-  const [selectedOpponentRestSupportIds, setSelectedOpponentRestSupportIds] =
-    useState<string[]>([])
-  const [selectedPlaceHandHpId, setSelectedPlaceHandHpId] = useState<
-    string | undefined
-  >(undefined)
+    selectedAfterDamageTargetIds,
+    setSelectedAfterDamageTargetIds,
+    selectedOpponentDiscardIds,
+    setSelectedOpponentDiscardIds,
+    selectedOpponentDiscardPlacementById,
+    setSelectedOpponentDiscardPlacementById,
+    selectedOpponentRestSupportIds,
+    setSelectedOpponentRestSupportIds,
+    selectedPlaceHandHpId,
+    setSelectedPlaceHandHpId,
+  } = useBattleSelectionState()
 
   const animations = useMatchAnimations(viewerPlayerId)
   const initialOpening = useRef({game,synchronizing})
@@ -271,7 +280,7 @@ export function useOnlineMatchController(params: {
 
     const timer = window.setTimeout(() => {
       setSelectedTrapPositionCostIds([])
-      setSelectedTrapIdState(null)
+      setSelectedTrapId(null)
       setSelectedTrapDiscardIds([])
       setSelectedTrapHandToBreakIds([])
       setSelectedTrapTargetId(null)
@@ -378,7 +387,6 @@ export function useOnlineMatchController(params: {
   const selectedTrap = playerTrapCandidates.find(
     (card) => card.instanceId === selectedTrapId,
   )
-  const [selectedTrapPaymentIds, setSelectedTrapPaymentIds] = useState<string[]>([])
   const trapCostOptions = selectedTrap?.trap
     ? getTrapCostOptions(selectedTrap.trap, game, viewerPlayerId)
     : []
@@ -673,7 +681,6 @@ export function useOnlineMatchController(params: {
     )
   }
 
-  const [selectedTrapSupportToHandIds, setSelectedTrapSupportToHandIds] = useState<string[]>([])
   const trapSupportToHandEffect = selectedTrap?.trap?.effects.find(
     (effect) => effect.kind === 'support-to-hand',
   )
@@ -699,7 +706,6 @@ export function useOnlineMatchController(params: {
           : current,
     )
   }
-  const [selectedTrapHandToSupportIds, setSelectedTrapHandToSupportIds] = useState<string[]>([])
   const trapHandToSupportEffect = selectedTrap?.trap?.effects.find(
     (effect) => effect.kind === 'hand-to-support',
   )
@@ -725,7 +731,6 @@ export function useOnlineMatchController(params: {
           : current,
     )
   }
-  const [selectedTrapTrashToDeckIds, setSelectedTrapTrashToDeckIds] = useState<string[]>([])
   const trapTrashToDeckEffect = selectedTrap?.trap?.effects.find(
     (effect) => effect.kind === 'trash-to-deck',
   )
