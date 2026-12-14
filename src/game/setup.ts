@@ -7,6 +7,7 @@ import {
   PLAYER_IDS,
   updatePlayer,
 } from './helpers'
+import { createInitialTurnTrackers } from './turn-trackers'
 import type {
   CookieCard,
   GameState,
@@ -82,16 +83,8 @@ export const createGame = (
     phase: 'active',
     status: 'setup',
     result: null,
-    supportPlacedThisTurn: false,
-    extraDeckPlayUsedThisTurn: false,
-    cookiesPlacedFromBattleToDeckBottomThisTurn: {},
-    skillUsesThisTurn: [],
+    ...createInitialTurnTrackers(),
     nextBattleEntrySequence: 1,
-    attackModifiers: [],
-    attackCostModifiers: [],
-    damageReceivedModifiers: [],
-    flipDisabledUntilTurn: {},
-    attackDisabledUntilTurn: {},
     pendingReplacement: null,
     departedCookieCounts: {
       'player-one': 0,
