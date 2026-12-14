@@ -17,6 +17,8 @@ import {
 } from '../../game/core'
 import type { CustomDeck } from '../../game/custom-deck'
 import type { TestStateConfig } from '../../game/test-state-registry'
+import type { TutorialStageId } from '../../game/tutorial-meta'
+import type { TutorialMissionDefinition } from '../../game/tutorial-scenarios'
 import { BattleTable } from './BattleTable'
 import type { BattleRowProps } from './BattleRow'
 import { MatchToolbar } from '../layout/MatchToolbar'
@@ -99,6 +101,11 @@ const OpeningSetupModal = lazy(async () => {
   return { default: module.OpeningSetupModal }
 })
 
+const TutorialMissionBanner = lazy(async () => {
+  const module = await import('../panels/TutorialMissionBanner')
+  return { default: module.TutorialMissionBanner }
+})
+
 function ModalLoadingFallback() {
   return (
     <div className="modal-backdrop" role="presentation">
@@ -125,11 +132,13 @@ export type OfflineBattleLaunchConfig =
       aiDeck?: BuiltInDeckChoice
     }
   | { kind: 'scenario'; scenarioState: GameState; message: string }
+  | { kind: 'tutorial'; tutorialId: TutorialStageId }
 
 export interface OfflineBattleScreenProps {
   launch: OfflineBattleLaunchConfig
   aiLevel: AiLevel
   onReturnToMenu: () => void
+  onStartTutorial?: (tutorialId: TutorialStageId) => void
 }
 
 const contractTraceCardIds = new URLSearchParams(window.location.search)
@@ -142,6 +151,7 @@ export function OfflineBattleScreen({
   launch,
   aiLevel,
   onReturnToMenu,
+  onStartTutorial,
 }: OfflineBattleScreenProps) {
   const testStateConfig =
     launch.kind === 'test-state' ? launch.initialTestState.config : null
@@ -159,6 +169,8 @@ export function OfflineBattleScreen({
   const [battleLogReviewReason, setBattleLogReviewReason] = useState<string | null>(
     null,
   )
+  const [activeTutorialMission, setActiveTutorialMission] =
+    useState<TutorialMissionDefinition | null>(null)
   const dialogs = useMatchDialogs()
   const { closeResourcePopover } = dialogs
   const match = useMatchController({
@@ -175,6 +187,31 @@ export function OfflineBattleScreen({
       match.loadScenarioState(launch.scenarioState, launch.message)
     }
   }, [launch, match])
+
+  const initializedTutorialLaunchRef = useRef<OfflineBattleLaunchConfig | null>(null)
+  useEffect(() => {
+    if (launch.kind !== 'tutorial') return
+    if (initializedTutorialLaunchRef.current === launch) return
+    let cancelled = false
+    void import('../../game/tutorial-scenarios').then(({ getTutorialMissionById }) => {
+      if (cancelled || initializedTutorialLaunchRef.current === launch) return
+      initializedTutorialLaunchRef.current = launch
+      const mission = getTutorialMissionById(launch.tutorialId)
+      setActiveTutorialMission(mission)
+      match.loadScenarioState(
+        mission.createState(),
+        `${mission.title}：${mission.subtitle}`,
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [launch, match])
+
+  const currentTutorialMission =
+    launch.kind === 'tutorial' && activeTutorialMission?.id === launch.tutorialId
+      ? activeTutorialMission
+      : null
 
   useEffect(() => {
     if (!contractTraceCardIds?.length) return
@@ -740,6 +777,20 @@ export function OfflineBattleScreen({
       />
 
       <StatusToast message={match.message} />
+      {currentTutorialMission && (
+        <Suspense fallback={null}>
+          <TutorialMissionBanner
+            mission={currentTutorialMission}
+            game={match.game}
+            onNextStage={(nextId) => {
+              if (onStartTutorial) {
+                onStartTutorial(nextId)
+              }
+            }}
+            onReturnToMenu={onReturnToMenu}
+          />
+        </Suspense>
+      )}
       {!match.animations.isPlaying && (
         <ResolutionBreadcrumb
           game={match.game}

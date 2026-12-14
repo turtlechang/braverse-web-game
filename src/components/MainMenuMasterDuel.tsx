@@ -17,8 +17,18 @@ import { getCardPoolEntry } from '../game/card-pool'
 import type { AiLevel } from '../game/core'
 import type { DeckValidationResult } from '../game/custom-deck'
 import type { CustomDeck } from '../game/custom-deck'
+import {
+  TUTORIAL_STAGE_SUMMARIES,
+  type TutorialStageId,
+} from '../game/tutorial-meta'
 import type { AiDeckChoice } from './MainMenu'
-import { AI_DECK_OPTIONS } from './gameUiLabels'
+import {
+  DECK_FORMAT_FILTER_OPTIONS,
+  filterAiDeckOptionsByTier,
+  getCustomDeckFormatMeta,
+  getDeckFormatMeta,
+  type DeckFormatFilter,
+} from './battle/deckFormatTiers'
 import { PlayerGuideButton } from './help/PlayerGuide'
 
 interface MainMenuMasterDuelProps {
@@ -40,6 +50,7 @@ interface MainMenuMasterDuelProps {
   onDeleteDeck: (deck: CustomDeck) => void
   onRefreshDecks: () => void
   onStartPractice?: () => void
+  onStartTutorial?: (tutorialId: TutorialStageId) => void
 }
 
 const fallbackHero = 'https://cookierunbraverse.com/data/en_storage/2HgB5QrG10BzWXr00hCI0w.webp'
@@ -63,8 +74,34 @@ export function MainMenuMasterDuel({
   onDeleteDeck,
   onRefreshDecks,
   onStartPractice,
+  onStartTutorial,
 }: MainMenuMasterDuelProps) {
   const [devToolsOpen, setDevToolsOpen] = useState(false)
+  const [formatFilter, setFormatFilter] = useState<DeckFormatFilter>('all')
+  const [tutorialMenuOpen, setTutorialMenuOpen] = useState(false)
+
+  const filteredAiDeckOptions = useMemo(
+    () => filterAiDeckOptionsByTier(formatFilter),
+    [formatFilter],
+  )
+  const selectedAiDeckMeta = useMemo(
+    () =>
+      aiDeckChoice === 'random'
+        ? null
+        : getDeckFormatMeta(aiDeckChoice),
+    [aiDeckChoice],
+  )
+
+  const handleSelectFormatFilter = (nextFilter: DeckFormatFilter) => {
+    setFormatFilter(nextFilter)
+    const nextOptions = filterAiDeckOptionsByTier(nextFilter)
+    if (
+      nextOptions.length > 0 &&
+      !nextOptions.some((option) => option.value === aiDeckChoice)
+    ) {
+      onSelectAiDeck(nextOptions[0]!.value)
+    }
+  }
 
   const hasDecks = decks.length > 0
   const hasSelectedDeck =
@@ -209,7 +246,17 @@ export function MainMenuMasterDuel({
               )}
 
               <div className="main-menu-md-detail">
-                <span>{getDeckFormatLabel(selectedDeck.format ?? 'standard')}</span>
+                <span>
+                  {getDeckFormatLabel(selectedDeck.format ?? 'standard')}
+                  {' · '}
+                  <span
+                    className={`main-menu-tier-badge tier-${getCustomDeckFormatMeta(selectedDeck).tier}`}
+                    data-testid="player-deck-tier-badge"
+                  >
+                    {getCustomDeckFormatMeta(selectedDeck).label}{' '}
+                    {getCustomDeckFormatMeta(selectedDeck).stars}
+                  </span>
+                </span>
                 <span>
                   更新：{new Intl.DateTimeFormat('zh-TW', {
                     month: '2-digit',
@@ -249,17 +296,45 @@ export function MainMenuMasterDuel({
             <p className="main-menu-md-empty">尚未有自訂牌組。</p>
           )}
 
+          <div className="main-menu-format-filters" role="group" aria-label="牌組賽制與難度篩選">
+            {DECK_FORMAT_FILTER_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`main-menu-format-pill${formatFilter === option.value ? ' is-active' : ''}`}
+                aria-pressed={formatFilter === option.value}
+                data-testid={`format-filter-${option.value}`}
+                onClick={() => handleSelectFormatFilter(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
           <div className="main-menu-md-ai" role="group" aria-label="對手設定">
             <label>
-              AI 牌組
+              <span className="main-menu-ai-label-row">
+                AI 牌組
+                {selectedAiDeckMeta && (
+                  <span
+                    className={`main-menu-tier-badge tier-${selectedAiDeckMeta.tier}`}
+                    data-testid="ai-deck-tier-badge"
+                    title={selectedAiDeckMeta.description}
+                  >
+                    {selectedAiDeckMeta.label} {selectedAiDeckMeta.stars}
+                  </span>
+                )}
+              </span>
               <select
                 value={aiDeckChoice}
                 onChange={(event) =>
                   onSelectAiDeck(event.target.value as AiDeckChoice)
                 }
               >
-                {AI_DECK_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
+                {filteredAiDeckOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label} ({option.meta.stars})
+                  </option>
                 ))}
               </select>
             </label>
@@ -338,8 +413,40 @@ export function MainMenuMasterDuel({
         <footer className="main-menu-md-footer">
           <div className="main-menu-learning-actions">
             <PlayerGuideButton />
+            {onStartTutorial && (
+              <button
+                type="button"
+                className="player-guide-trigger"
+                data-testid="tutorial-missions-trigger"
+                aria-expanded={tutorialMenuOpen}
+                onClick={() => setTutorialMenuOpen((prev) => !prev)}
+              >
+                新手互動教學（3 關）
+              </button>
+            )}
             {onStartPractice && <button type="button" className="player-guide-trigger" onClick={onStartPractice}>紅色起始牌組練習</button>}
           </div>
+          {onStartTutorial && tutorialMenuOpen && (
+            <div
+              className="main-menu-tutorial-panel"
+              role="region"
+              aria-label="新手互動教學關卡"
+              data-testid="tutorial-missions-panel"
+            >
+              {TUTORIAL_STAGE_SUMMARIES.map((stage) => (
+                <button
+                  key={stage.id}
+                  type="button"
+                  className="main-menu-tutorial-stage-btn"
+                  data-testid={`tutorial-stage-${stage.stageNumber}`}
+                  onClick={() => onStartTutorial(stage.id)}
+                >
+                  <strong>{stage.shortLabel}</strong>
+                  <small>{stage.subtitle}</small>
+                </button>
+              ))}
+            </div>
+          )}
           <details
             className="main-menu-md-dev-tools"
             open={devToolsOpen}
