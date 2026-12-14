@@ -1,14 +1,11 @@
 import { phaseLabels } from '../gameUiLabels'
 import { serializeReplayIssueBundle } from '../../game/core'
 import type { CookieCard, GameCard } from '../../game/core'
-import {
-  DiscardRevealModal,
-  CardDetailModal,
-  CardRevealModal,
-  CardPileModal,
-  PauseModal,
-  DeckListModal,
-} from '../modals/GameModals'
+import { DiscardRevealModal, CardRevealModal } from '../modals/GameModals'
+import { CardDetailModal } from '../modals/CardDetailModal'
+import { CardPileModal } from '../modals/CardPileModal'
+import { PauseModal } from '../modals/PauseModal'
+import { DeckListModal } from '../modals/DeckListModal'
 import { copyTextToClipboard } from '../copyTextToClipboard'
 import type { useMatchController } from '../../hooks/useMatchController'
 import type { useAiTurn } from '../../hooks/useAiTurn'

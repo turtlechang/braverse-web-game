@@ -61,6 +61,7 @@ import {
   opponentOfId,
   toggleCappedCardSelection,
 } from './matchControllerShared'
+import { useBattleSelectionState } from './useBattleSelectionState'
 
 export { getPendingChoicePlayerId }
 
@@ -429,72 +430,80 @@ export function useMatchController(params: {
     handleStartingCookie,
     resetSetup,
   } = setup
-  const [selectedTrapId, setSelectedTrapIdState] = useState<string | null>(null)
-  const [selectedTrapPositionCostIds, setSelectedTrapPositionCostIds] = useState<string[]>([])
-  const setSelectedTrapId = useCallback((trapId: string | null) => {
-    if (trapId !== selectedTrapId) setSelectedTrapPositionCostIds([])
-    setSelectedTrapIdState(trapId)
-  }, [selectedTrapId])
-  const [selectedTrapPaymentIds, setSelectedTrapPaymentIds] = useState<string[]>([])
-  const [selectedTrapCostOptionIndex, setSelectedTrapCostOptionIndex] = useState(0)
-  const [selectedTrapTrashCookieToBreakAreaIds, setSelectedTrapTrashCookieToBreakAreaIds] =
-    useState<string[]>([])
-  const [selectedTrapHandToBreakIds, setSelectedTrapHandToBreakIds] = useState<
-    string[]
-  >([])
-  const [selectedTrapDiscardIds, setSelectedTrapDiscardIds] = useState<
-    string[]
-  >([])
-  const [selectedTrapTrashBattleCookieIds, setSelectedTrapTrashBattleCookieIds] =
-    useState<string[]>([])
-  const [trapSelectNoTarget, setTrapSelectNoTarget] = useState(false)
-  const [selectedTrapTargetId, setSelectedTrapTargetId] = useState<string | null>(null)
-  const [selectedTrapEffectTargets, setSelectedTrapEffectTargets] = useState<string[][]>([])
-  const [selectedTrapSelfTargetId, setSelectedTrapSelfTargetId] = useState<string | null>(null)
-  const [pendingResponseMode, setPendingResponseMode] = useState<
-    'trap' | 'blocker' | 'attack-response' | null
-  >(null)
-  const [selectedTrapSupportToHandIds, setSelectedTrapSupportToHandIds] = useState<string[]>([])
-  const [selectedTrapSupportTrashIds, setSelectedTrapSupportTrashIds] = useState<string[]>([])
-  const [selectedTrapHandToSupportIds, setSelectedTrapHandToSupportIds] = useState<string[]>([])
-  const [selectedTrapTrashToDeckIds, setSelectedTrapTrashToDeckIds] = useState<string[]>([])
-  const [selectedBlockerId, setSelectedBlockerId] = useState<string | null>(null)
-  const [selectedBlockerPaymentIds, setSelectedBlockerPaymentIds] = useState<string[]>([])
-  const [selectedBlockerDiscardIds, setSelectedBlockerDiscardIds] = useState<string[]>([])
-  const [selectedAttackResponseId, setSelectedAttackResponseId] = useState<string | null>(null)
-  const [selectedAttackResponseSupportToTrashIds, setSelectedAttackResponseSupportToTrashIds] = useState<string[]>([])
-  const [selectedAttackResponseTrashToDeckIds, setSelectedAttackResponseTrashToDeckIds] =
-    useState<string[]>([])
-  const [selectedAttackResponseDiscardIds, setSelectedAttackResponseDiscardIds] =
-    useState<string[]>([])
-  const [selectedFlipDiscardIds, setSelectedFlipDiscardIds] = useState<
-    string[]
-  >([])
-  const [selectedFaintTargetIds, setSelectedFaintTargetIds] = useState<
-    string[]
-  >([])
-  const [selectedFaintPaymentIds, setSelectedFaintPaymentIds] = useState<
-    string[]
-  >([])
-  const [selectedFaintCostHandIds, setSelectedFaintCostHandIds] = useState<
-    string[]
-  >([])
-  const [selectedFaintCostSupportIds, setSelectedFaintCostSupportIds] = useState<
-    string[]
-  >([])
-  const [
+  const {
+    selectedTrapId,
+    setSelectedTrapId,
+    selectedTrapPositionCostIds,
+    setSelectedTrapPositionCostIds,
+    selectedTrapPaymentIds,
+    setSelectedTrapPaymentIds,
+    selectedTrapCostOptionIndex,
+    setSelectedTrapCostOptionIndex,
+    selectedTrapTrashCookieToBreakAreaIds,
+    setSelectedTrapTrashCookieToBreakAreaIds,
+    selectedTrapHandToBreakIds,
+    setSelectedTrapHandToBreakIds,
+    selectedTrapDiscardIds,
+    setSelectedTrapDiscardIds,
+    selectedTrapTrashBattleCookieIds,
+    setSelectedTrapTrashBattleCookieIds,
+    trapSelectNoTarget,
+    setTrapSelectNoTarget,
+    selectedTrapTargetId,
+    setSelectedTrapTargetId,
+    selectedTrapEffectTargets,
+    setSelectedTrapEffectTargets,
+    selectedTrapSelfTargetId,
+    setSelectedTrapSelfTargetId,
+    pendingResponseMode,
+    setPendingResponseMode,
+    selectedTrapSupportToHandIds,
+    setSelectedTrapSupportToHandIds,
+    selectedTrapSupportTrashIds,
+    setSelectedTrapSupportTrashIds,
+    selectedTrapHandToSupportIds,
+    setSelectedTrapHandToSupportIds,
+    selectedTrapTrashToDeckIds,
+    setSelectedTrapTrashToDeckIds,
+    selectedBlockerId,
+    setSelectedBlockerId,
+    selectedBlockerPaymentIds,
+    setSelectedBlockerPaymentIds,
+    selectedBlockerDiscardIds,
+    setSelectedBlockerDiscardIds,
+    selectedAttackResponseId,
+    setSelectedAttackResponseId,
+    selectedAttackResponseSupportToTrashIds,
+    setSelectedAttackResponseSupportToTrashIds,
+    selectedAttackResponseTrashToDeckIds,
+    setSelectedAttackResponseTrashToDeckIds,
+    selectedAttackResponseDiscardIds,
+    setSelectedAttackResponseDiscardIds,
+    selectedFlipDiscardIds,
+    setSelectedFlipDiscardIds,
+    selectedFaintTargetIds,
+    setSelectedFaintTargetIds,
+    selectedFaintPaymentIds,
+    setSelectedFaintPaymentIds,
+    selectedFaintCostHandIds,
+    setSelectedFaintCostHandIds,
+    selectedFaintCostSupportIds,
+    setSelectedFaintCostSupportIds,
     selectedFaintCostSupportToHandIds,
     setSelectedFaintCostSupportToHandIds,
-  ] = useState<string[]>([])
-  const [selectedOpponentDiscardIds, setSelectedOpponentDiscardIds] =
-    useState<string[]>([])
-  const [selectedOpponentDiscardPlacementById, setSelectedOpponentDiscardPlacementById] =
-    useState<Record<string, 'top' | 'bottom'>>({})
-  const [selectedOpponentRestSupportIds, setSelectedOpponentRestSupportIds] =
-    useState<string[]>([])
-  const [selectedPlaceHandHpId, setSelectedPlaceHandHpId] = useState<
-    string | undefined
-  >(undefined)
+    selectedAfterDamageTargetIds,
+    setSelectedAfterDamageTargetIds,
+    selectedOpponentDiscardIds,
+    setSelectedOpponentDiscardIds,
+    selectedOpponentDiscardPlacementById,
+    setSelectedOpponentDiscardPlacementById,
+    selectedOpponentRestSupportIds,
+    setSelectedOpponentRestSupportIds,
+    selectedPlaceHandHpId,
+    setSelectedPlaceHandHpId,
+    resetAllSelections,
+    resetTrapSelection,
+  } = useBattleSelectionState()
 
   // BS9-035 lets the user operate both sides of the healing witness, keeping
   // the opponent's FLIP visible instead of letting AI resolve it silently.
@@ -778,8 +787,6 @@ export function useMatchController(params: {
   }
   const currentPendingDecision = getPendingDecision(game)
 
-  const [selectedAfterDamageTargetIds, setSelectedAfterDamageTargetIds] =
-    useState<string[]>([])
   const pendingAfterDamage =
     game.pendingAfterDamageEffects && game.pendingAfterDamageEffects.length > 0
       ? game.pendingAfterDamageEffects[0]
@@ -1176,7 +1183,7 @@ export function useMatchController(params: {
             : current,
       )
     },
-    [trapSupportToHandAmount],
+    [setSelectedTrapSupportToHandIds, trapSupportToHandAmount],
   )
 
   const toggleTrapSupportTrash = useCallback(
@@ -1196,7 +1203,7 @@ export function useMatchController(params: {
             : current,
       )
     },
-    [game, trapSupportTrashAmount, viewerPlayerId],
+    [game, setSelectedTrapSupportTrashIds, trapSupportTrashAmount, viewerPlayerId],
   )
 
   const toggleTrapHandToSupport = useCallback(
@@ -1209,7 +1216,7 @@ export function useMatchController(params: {
             : current,
       )
     },
-    [trapHandToSupportAmount],
+    [setSelectedTrapHandToSupportIds, trapHandToSupportAmount],
   )
 
   const toggleTrapTrashToDeck = useCallback(
@@ -1222,7 +1229,7 @@ export function useMatchController(params: {
             : current,
       )
     },
-    [trapTrashToDeckAmount],
+    [setSelectedTrapTrashToDeckIds, trapTrashToDeckAmount],
   )
 
   const playerBlockerCandidates =
@@ -1663,13 +1670,7 @@ export function useMatchController(params: {
     // scheduled after this committed effect but cannot be cancelled by its
     // cleanup; the current-state guard keeps nested decisions untouched.
     queueMicrotask(() => {
-      setSelectedTrapPositionCostIds([])
-      setSelectedTrapIdState(null)
-      setSelectedTrapCostOptionIndex(0)
-      setSelectedTrapTrashCookieToBreakAreaIds([])
-      setSelectedTrapDiscardIds([])
-      setSelectedTrapTargetId(null)
-      setSelectedTrapSelfTargetId(null)
+      resetTrapSelection()
       setGame((current: GameState) => {
         const currentBattle = current.pendingBattle
         const currentTrapControllerId =
@@ -1697,7 +1698,7 @@ export function useMatchController(params: {
         })
       })
     })
-  }, [game, localCardCheckFlipDefenseTest, localCardCheckNormalAttackTest, testCardBase, testStateConfig, viewerPlayerId])
+  }, [game, localCardCheckFlipDefenseTest, localCardCheckNormalAttackTest, resetTrapSelection, testCardBase, testStateConfig, viewerPlayerId])
 
   // resetMatchState: resets all match-owned state (used by App's resetGame)
   const resetMatchState = useCallback(
@@ -1708,29 +1709,10 @@ export function useMatchController(params: {
       setGame(nextGame)
       resetSetup()
       battleActions.clearAttacker()
-      setSelectedFaintTargetIds([])
-      setSelectedFaintPaymentIds([])
       animations.resetAnimations()
-      setSelectedTrapPositionCostIds([])
-      setSelectedTrapIdState(null)
-      setSelectedTrapCostOptionIndex(0)
-      setSelectedTrapTrashCookieToBreakAreaIds([])
-      setSelectedTrapDiscardIds([])
-      setTrapSelectNoTarget(false)
-      setSelectedTrapEffectTargets([])
-      setPendingResponseMode(null)
-      setSelectedFlipDiscardIds([])
-      setSelectedOpponentDiscardIds([])
-      setSelectedOpponentDiscardPlacementById({})
-      setSelectedOpponentRestSupportIds([])
-      setSelectedBlockerId(null)
-      setSelectedBlockerPaymentIds([])
-      setSelectedAttackResponseId(null)
-      setSelectedAttackResponseTrashToDeckIds([])
-      setSelectedAttackResponseDiscardIds([])
-      setSelectedAttackResponseSupportToTrashIds([])
+      resetAllSelections()
     },
-    [animations, battleActions, resetSetup],
+    [animations, battleActions, resetAllSelections, resetSetup],
   )
 
   // loadScenarioState: loads a player-configured test scenario, skipping opening setup
@@ -1742,29 +1724,10 @@ export function useMatchController(params: {
       setSetupStep(null)
       setMessage(scenarioMessage)
       battleActions.clearAttacker()
-      setSelectedFaintTargetIds([])
-      setSelectedFaintPaymentIds([])
       animations.resetAnimations()
-      setSelectedTrapPositionCostIds([])
-      setSelectedTrapIdState(null)
-      setSelectedTrapCostOptionIndex(0)
-      setSelectedTrapTrashCookieToBreakAreaIds([])
-      setSelectedTrapDiscardIds([])
-      setTrapSelectNoTarget(false)
-      setSelectedTrapEffectTargets([])
-      setPendingResponseMode(null)
-      setSelectedFlipDiscardIds([])
-      setSelectedOpponentDiscardIds([])
-      setSelectedOpponentDiscardPlacementById({})
-      setSelectedOpponentRestSupportIds([])
-      setSelectedBlockerId(null)
-      setSelectedBlockerPaymentIds([])
-      setSelectedAttackResponseId(null)
-      setSelectedAttackResponseTrashToDeckIds([])
-      setSelectedAttackResponseDiscardIds([])
-      setSelectedAttackResponseSupportToTrashIds([])
+      resetAllSelections()
     },
-    [animations, battleActions, setSetupStep],
+    [animations, battleActions, resetAllSelections, setSetupStep],
   )
 
   return {
