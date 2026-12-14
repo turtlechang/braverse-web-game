@@ -40,13 +40,11 @@ import { BattleResponseModals } from './BattleResponseModals'
 import { DamageEffectModals } from './DamageEffectModals'
 import { PendingDecisionModalHost } from './PendingDecisionModalHost'
 import { HandInspectionModal } from './HandInspectionModal'
-import {
-  CardDetailModal,
-  CardPileModal,
-  ResultModal,
-  SpecialPlayModal,
-  StagePlacementModal,
-} from '../modals/GameModals'
+import { CardDetailModal } from '../modals/CardDetailModal'
+import { CardPileModal } from '../modals/CardPileModal'
+import { ResultModal } from '../modals/ResultModal'
+import { SpecialPlayModal } from '../modals/SpecialPlayModal'
+import { StagePlacementModal } from '../modals/StagePlacementModal'
 import type { GameCard } from '../../game/core'
 import type {
   AttackSelectionPreview,

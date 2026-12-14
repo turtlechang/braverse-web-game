@@ -32,7 +32,7 @@ import {
 } from '../panels/BattleLogSidebar'
 import { deriveActionStatus } from '../panels/actionStatus'
 import { findCardInGame } from './publicCardLookup'
-import type { OpeningSetupStep } from '../modals/GameModals'
+import type { OpeningSetupStep } from '../modals/OpeningSetupModal'
 import { useMatchDialogs } from '../../hooks/useMatchDialogs'
 import { usePendingEffect } from '../../hooks/usePendingEffect'
 import { useAiTurn } from '../../hooks/useAiTurn'
@@ -80,22 +80,22 @@ const HandInspectionModal = lazy(async () => {
 })
 
 const ResultModal = lazy(async () => {
-  const module = await import('../modals/GameModals')
+  const module = await import('../modals/ResultModal')
   return { default: module.ResultModal }
 })
 
 const SpecialPlayModal = lazy(async () => {
-  const module = await import('../modals/GameModals')
+  const module = await import('../modals/SpecialPlayModal')
   return { default: module.SpecialPlayModal }
 })
 
 const StagePlacementModal = lazy(async () => {
-  const module = await import('../modals/GameModals')
+  const module = await import('../modals/StagePlacementModal')
   return { default: module.StagePlacementModal }
 })
 
 const OpeningSetupModal = lazy(async () => {
-  const module = await import('../modals/GameModals')
+  const module = await import('../modals/OpeningSetupModal')
   return { default: module.OpeningSetupModal }
 })
 
