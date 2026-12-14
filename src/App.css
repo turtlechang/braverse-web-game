@@ -545,7 +545,21 @@ button {
 .main-menu-md-actions button { min-height: 38px; padding: 6px 12px; border: 1px solid #88b8d730; border-radius: 8px; color: #acc8df; background: #0c233c; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .main-menu-md-actions button:first-child { margin-right: auto; color: #e5f1fb; }
 .main-menu-md-actions svg, .main-menu-md-utility svg { width: 17px; height: 17px; }
-.main-menu-md-ai { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 14px; padding-top: 16px; border-top: 1px solid #8ebee221; }
+.main-menu-format-filters { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid #8ebee221; }
+.main-menu-format-pill { padding: 4px 10px; border: 1px solid #83c5e43d; border-radius: 999px; background: #0c233c; color: #acc8df; font-size: 11px; line-height: 1.3; transition: background .14s, border-color .14s, color .14s; }
+.main-menu-format-pill:hover { border-color: #9ed4f288; color: #eaf5ff; }
+.main-menu-format-pill.is-active { border-color: #ffdd8f; background: rgba(255, 217, 128, 0.16); color: #ffe7a8; font-weight: 700; }
+.main-menu-ai-label-row { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; }
+.main-menu-tier-badge { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .02em; }
+.main-menu-tier-badge.tier-starter-classic { background: rgba(84, 198, 146, 0.18); color: #90efc0; }
+.main-menu-tier-badge.tier-standard { background: rgba(114, 186, 245, 0.2); color: #a7dbff; }
+.main-menu-tier-badge.tier-open { background: rgba(245, 194, 96, 0.2); color: #ffde96; }
+.main-menu-tutorial-panel { display: grid; gap: 6px; padding: 10px; border: 1px solid #83c5e440; border-radius: 10px; background: rgba(9, 28, 54, 0.86); }
+.main-menu-tutorial-stage-btn { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid #83c5e433; border-radius: 8px; background: #102a45; color: #e7f3ff; text-align: left; }
+.main-menu-tutorial-stage-btn:hover { border-color: #ffe299; background: #16385b; }
+.main-menu-tutorial-stage-btn strong { font-size: 12.5px; color: #ffe5a3; }
+.main-menu-tutorial-stage-btn small { font-size: 11px; color: #acc8df; line-height: 1.35; }
+.main-menu-md-ai { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 14px; padding-top: 8px; }
 .main-menu-md-ai label { display: grid; min-width: 0; gap: 8px; color: #9bb9d3; font-size: 12px; }
 .main-menu-md-ai select { width: 100%; min-width: 0; min-height: 42px; padding: 6px 10px; border: 1px solid #83c5e43d; border-radius: 8px; color: #e7f2ff; background: #102a45; font: inherit; }
 .main-menu-md-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

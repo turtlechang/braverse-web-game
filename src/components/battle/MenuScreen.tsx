@@ -27,6 +27,7 @@ import {
 import {
   type BuiltInDeckChoice,
 } from '../../game/starter-deck'
+import type { TutorialStageId } from '../../game/tutorial-meta'
 import { getStarterDeckDraftRecipe } from './starter-deck-draft'
 
 const TestScenarioModal = lazy(async () => {
@@ -72,6 +73,7 @@ export interface MenuScreenProps {
     scenarioState: GameState,
     message: string,
   ) => void
+  onStartTutorialBattle?: (tutorialId: TutorialStageId) => void
 }
 
 export function MenuScreen({
@@ -79,6 +81,7 @@ export function MenuScreen({
   onSelectAiLevel,
   onStartDeckBattle,
   onStartScenarioBattle,
+  onStartTutorialBattle,
 }: MenuScreenProps) {
   const [savedDecks, setSavedDecks] = useState<CustomDeck[]>(() =>
     isLocalTestStateRoute ? [] : installBs12DeckPresets(),
@@ -239,6 +242,15 @@ export function MenuScreen({
             setBattleEntryError(null)
             onStartDeckBattle('red', undefined, 'red')
           }}
+          onStartTutorial={
+            onStartTutorialBattle
+              ? (tutorialId) => {
+                  onSelectAiLevel(1)
+                  setBattleEntryError(null)
+                  onStartTutorialBattle(tutorialId)
+                }
+              : undefined
+          }
           onOpenOnlineMatch={() => setShowOnlineMatch(true)}
           onOpenTestScenario={() => setShowTestScenario(true)}
           onOpenMyDecks={() => {

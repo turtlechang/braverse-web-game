@@ -3,6 +3,7 @@ import './styles/base.css'
 import './App.css'
 import type { AiLevel, BuiltInDeckChoice, DeckChoice, GameState } from './game/core'
 import type { CustomDeck } from './game/custom-deck'
+import type { TutorialStageId } from './game/tutorial-meta'
 import { MenuScreen } from './components/battle/MenuScreen'
 import type {
   InitialTestState,
@@ -57,6 +58,11 @@ function App({ initialTestState = null }: AppProps) {
     setScreen('battle')
   }
 
+  const startTutorial = (tutorialId: TutorialStageId) => {
+    setAiLevel(1)
+    enterBattle({ kind: 'tutorial', tutorialId })
+  }
+
   if (screen === 'menu' || !battleSession) {
     return (
       <MenuScreen
@@ -72,6 +78,7 @@ function App({ initialTestState = null }: AppProps) {
         onStartScenarioBattle={(scenarioState: GameState, message: string) => {
           enterBattle({ kind: 'scenario', scenarioState, message })
         }}
+        onStartTutorialBattle={startTutorial}
       />
     )
   }
@@ -83,6 +90,7 @@ function App({ initialTestState = null }: AppProps) {
         launch={battleSession.launch}
         aiLevel={aiLevel}
         onReturnToMenu={() => setScreen('menu')}
+        onStartTutorial={startTutorial}
       />
     </Suspense>
   )
